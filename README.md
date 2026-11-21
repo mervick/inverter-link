@@ -37,6 +37,39 @@ The device does **not** know the inverter's frequency or modulation yet. Default
 
 Use `-e c3-analyzer` when moving to the smaller ESP32-C3, and change the wires to match `docs/wiring.md`. The compiled binaries are **not interchangeable**.
 
+### Simple npm commands
+
+The commands below use the project's existing `.venv`; `npm install` is not
+needed. The short commands target ESP32-S3 and `/dev/ttyACM0` by default.
+
+| Command | Effect |
+| --- | --- |
+| `npm run build:analyzer` | Build the S3 receiver/analyzer |
+| `npm run flash:analyzer` | Flash the S3 receiver/analyzer |
+| `npm run run:analyzer` | Flash the analyzer and start recording |
+| `npm run capture` | Start recording without flashing |
+| `npm run build:controller` | Build the S3 transmitter/controller |
+| `npm run flash:controller` | Flash the S3 transmitter/controller |
+| `npm run run:controller` | Flash the controller and open its console |
+| `npm run monitor` | Open the controller console without flashing |
+| `npm run test` | Run desktop tests |
+
+Analyze a saved capture by passing its path after `--`:
+
+```sh
+npm run analyze -- captures/20261121T031719Z.jsonl
+```
+
+Explicit C3 commands are also available, for example:
+
+```sh
+npm run build:c3:analyzer
+npm run flash:c3:controller
+```
+
+Only one firmware fits on the ESP32 at a time. `run:analyzer` installs the
+receiver; `run:controller` replaces it with the transmitter.
+
 ### Serial receiver commands
 
 Send commands through `--interactive` (stdin) or via `pio device monitor -b 115200` (not both at once). Each command ends with Enter.

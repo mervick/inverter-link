@@ -1,0 +1,24 @@
+{
+  "name": "inverter-link",
+  "private": true,
+  "scripts": {
+    "build:analyzer": "npm run build:s3:analyzer",
+    "build:controller": "npm run build:s3:controller",
+    "flash:analyzer": "npm run flash:s3:analyzer",
+    "flash:controller": "npm run flash:s3:controller",
+    "run:analyzer": "npm run flash:analyzer && npm run capture",
+    "run:controller": "npm run flash:controller && npm run monitor",
+    "capture": ".venv/bin/python tools/rf_analyzer.py record --port /dev/ttyACM0 --interactive",
+    "monitor": ".venv/bin/pio device monitor --port /dev/ttyACM0 --baud 115200",
+    "analyze": ".venv/bin/python tools/rf_analyzer.py analyze",
+    "build:s3:analyzer": ".venv/bin/pio run -e s3-analyzer",
+    "build:s3:controller": ".venv/bin/pio run -e s3-controller",
+    "flash:s3:analyzer": ".venv/bin/pio run -e s3-analyzer -t upload --upload-port /dev/ttyACM0",
+    "flash:s3:controller": ".venv/bin/pio run -e s3-controller -t upload --upload-port /dev/ttyACM0",
+    "build:c3:analyzer": ".venv/bin/pio run -e c3-analyzer",
+    "build:c3:controller": ".venv/bin/pio run -e c3-controller",
+    "flash:c3:analyzer": ".venv/bin/pio run -e c3-analyzer -t upload --upload-port /dev/ttyACM0",
+    "flash:c3:controller": ".venv/bin/pio run -e c3-controller -t upload --upload-port /dev/ttyACM0",
+    "test": ".venv/bin/python -m unittest discover -s tests -v"
+  }
+}
