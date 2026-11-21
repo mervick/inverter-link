@@ -19,6 +19,12 @@
     "build:c3:controller": ".venv/bin/pio run -e c3-controller",
     "flash:c3:analyzer": ".venv/bin/pio run -e c3-analyzer -t upload --upload-port /dev/ttyACM0",
     "flash:c3:controller": ".venv/bin/pio run -e c3-controller -t upload --upload-port /dev/ttyACM0",
-    "test": ".venv/bin/python -m unittest discover -s tests -v"
+    "test": ".venv/bin/python -m unittest discover -s tests -v",
+    "build:autostart": "npm run build:s3:autostart",
+    "flash:autostart": "npm run flash:s3:autostart",
+    "build:s3:autostart": ".venv/bin/pio run -e s3-autostart",
+    "flash:s3:autostart": ".venv/bin/pio run -e s3-autostart -t upload --upload-port /dev/ttyACM0",
+    "build:c3:autostart": ".venv/bin/pio run -e c3-autostart",
+    "flash:c3:autostart": ".venv/bin/pio run -e c3-autostart -t upload --upload-port /dev/ttyACM0"
   }
 }

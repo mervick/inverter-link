@@ -100,6 +100,23 @@ Positive `pulses_us` are GDO0 high durations; negative are GDO0 low durations, i
 
 `analyze` clusters bursts by a rough timing similarity heuristic; rolling codes, dynamic fields, inverted polarity, other modulations, and protocol framing require deeper investigation.
 
+## Automatic startup on power-on
+
+Use `s3-autostart` or `c3-autostart` for the production power-failure
+triggered controller. On each boot it sends **20 ON frames**, waits **3 seconds**,
+sends **20 more ON frames**, then sleeps the CC1101 and enters ESP32 deep sleep
+indefinitely. It never enables Wi-Fi. The analyzer remains the default firmware;
+flashing or resetting autostart can trigger ON even when mains power is present.
+
+```sh
+npm run build:s3:autostart
+npm run flash:s3:autostart
+# Or use build:c3:autostart / flash:c3:autostart
+```
+
+See [docs/autostart.md](docs/autostart.md) for the sequence, safety constraints,
+power use, and optional debug logging.
+
 ## Experimental controller
 
 ```sh

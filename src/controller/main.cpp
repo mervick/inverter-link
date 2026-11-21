@@ -2,45 +2,10 @@
 #include <string.h>
 #include "board_pins.h"
 #include "radio_device.h"
+#include "inverter_transmitter.h"
 
 static bool radioReady = false;
 
-namespace {
-constexpr float ON_FREQUENCY_MHZ = 433.92f;
-constexpr uint32_t ON_PAYLOAD = 0x5E1405;
-constexpr uint32_t OFF_PAYLOAD = 0x5E140B;
-constexpr uint8_t ON_PAYLOAD_BITS = 24;
-constexpr uint8_t COMMAND_REPETITIONS = 20;
-constexpr uint16_t SHORT_PULSE_US = 400;
-constexpr uint16_t LONG_PULSE_US = 1225;
-constexpr uint16_t FRAME_GAP_US = 12300;
-
-void sendLevel(bool high, uint16_t durationUs) {
-  digitalWrite(PIN_CC1101_GDO0, high ? HIGH : LOW);
-  delayMicroseconds(durationUs);
-}
-
-int16_t transmitPayload20(uint32_t payload) {
-  int16_t state = startRawOokTransmit(ON_FREQUENCY_MHZ);
-  if (state != RADIOLIB_ERR_NONE) return state;
-
-  delayMicroseconds(500);
-  for (uint8_t repetition = 0; repetition < COMMAND_REPETITIONS; ++repetition) {
-    for (int8_t bit = ON_PAYLOAD_BITS - 1; bit >= 0; --bit) {
-      const bool one = (payload & (1UL << bit)) != 0;
-      sendLevel(true, one ? LONG_PULSE_US : SHORT_PULSE_US);
-      sendLevel(false, one ? SHORT_PULSE_US : LONG_PULSE_US);
-    }
-    sendLevel(true, SHORT_PULSE_US);
-    digitalWrite(PIN_CC1101_GDO0, LOW);
-    if (repetition + 1 < COMMAND_REPETITIONS) delayMicroseconds(FRAME_GAP_US);
-  }
-
-  state = radio.standby();
-  pinMode(PIN_CC1101_GDO0, INPUT);
-  return state;
-}
-}
 
 static void printStatus() {
   Serial.printf(
@@ -81,9 +46,9 @@ void loop() {
       return;
     }
     const char *commandName = command == "on" ? "on" : "off";
-    const uint32_t payload = command == "on" ? ON_PAYLOAD : OFF_PAYLOAD;
+    const InverterCommand action = command == "on" ? InverterCommand::On : InverterCommand::Off;
     Serial.printf("{\"type\":\"transmit_started\",\"command\":\"%s\",\"repetitions\":20}\n", commandName);
-    const int16_t state = transmitPayload20(payload);
+    const int16_t state = transmitInverterCommand(action);
     if (state == RADIOLIB_ERR_NONE) {
       Serial.printf("{\"type\":\"transmit_complete\",\"command\":\"%s\",\"repetitions\":20}\n", commandName);
     } else {
