@@ -28,3 +28,21 @@ int16_t startRawReceive(float frequencyMHz, bool ook, float bandwidthKHz) {
 
   return radio.receiveDirectAsync();
 }
+
+int16_t startRawOokTransmit(float frequencyMHz) {
+  int16_t state = radio.standby();
+  if (state != RADIOLIB_ERR_NONE) return state;
+
+  state = radio.setFrequency(frequencyMHz);
+  if (state != RADIOLIB_ERR_NONE) return state;
+
+  state = radio.setOOK(true);
+  if (state != RADIOLIB_ERR_NONE) return state;
+
+  state = radio.setOutputPower(10);
+  if (state != RADIOLIB_ERR_NONE) return state;
+
+  pinMode(PIN_CC1101_GDO0, OUTPUT);
+  digitalWrite(PIN_CC1101_GDO0, LOW);
+  return radio.transmitDirectAsync();
+}

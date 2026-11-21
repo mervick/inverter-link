@@ -67,14 +67,20 @@ Positive `pulses_us` are GDO0 high durations; negative are GDO0 low durations, i
 
 `analyze` clusters bursts by a rough timing similarity heuristic; rolling codes, dynamic fields, inverted polarity, other modulations, and protocol framing require deeper investigation.
 
-## Controller skeleton
+## Experimental controller
 
 ```sh
 pio run -e s3-controller -t upload
 pio device monitor -b 115200
 ```
 
-Serial `status` shows CC1101 initialization status. `on`, `off`, and `toggle` return `protocol_not_configured`. This is intentional: the device cannot accidentally operate the inverter before its actual RF protocol is validated. Future work: verified command encoder, cautious transmitter enable, Wi-Fi control, safety/acknowledgement handling.
+Serial `status` shows CC1101 initialization status. The `toggle` command refuses
+transmission because its protocol has not been captured.
+
+The `on` and `off` commands transmit their captured, user-identified frames 20
+times at 433.92 MHz OOK. Treat this as experimental until the
+transmitted waveform is captured independently and the inverter response is
+verified safely.
 
 ## Tests
 
