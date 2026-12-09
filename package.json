@@ -2,6 +2,8 @@
   "name": "inverter-link",
   "private": true,
   "scripts": {
+    "build": "npm run build:c3:autostart",
+    "flash": "npm run flash:c3:autostart",
     "build:analyzer": "npm run build:s3:analyzer",
     "build:controller": "npm run build:s3:controller",
     "flash:analyzer": "npm run flash:s3:analyzer",
