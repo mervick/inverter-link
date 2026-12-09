@@ -1,16 +1,33 @@
 # Inverter Link
 
-ESP32-S3 / ESP32-C3 and CC1101 firmware for a custom home power station. The current milestone is **receive-only RF research** to identify a wireless inverter remote's signaling. No transmit or inverter switching is implemented.
+ESP32-S3 / ESP32-C3 and CC1101 firmware for a custom home power station. Includes RF capture tools, a serial ON/OFF controller, and autonomous inverter startup firmware. For normal ESP32-C3 operation, use the autostart commands below.
 
 ## Components
 
 - `s3-analyzer`, `c3-analyzer`: configurable CC1101 raw asynchronous receiver. Measures transitions on GDO0, segments pulse bursts, streams signed microsecond durations as JSON lines.
-- `s3-controller`, `c3-controller`: safe, non-transmitting controller skeleton; `on`/`off`/`toggle` explicitly refuse operation until a protocol is verified.
+- `s3-controller`, `c3-controller`: serial-controlled transmission of captured ON/OFF frames; `toggle` is disabled.
+- `s3-autostart`, `c3-autostart`: send ON automatically at boot, then enter deep sleep.
 - `tools/rf_analyzer.py`: live console output and persistent timestamped JSONL recordings; offline capture comparison.
 
-The device does **not** know the inverter's frequency or modulation yet. Default is **433.92 MHz OOK**, a starting hypothesis only. CC1101 is not a wideband spectrum analyzer and this firmware is not a universal decoder.
+The captured remote uses **433.92 MHz OOK**; see [docs/protocol.md](docs/protocol.md) for the captured frames. CC1101 is not a wideband spectrum analyzer and this firmware is not a universal decoder.
 
-## Quick start (Ubuntu / VS Code + PlatformIO)
+## Normal operation: ESP32-C3 autostart
+
+With the project virtual environment installed and the C3 connected over USB:
+
+```sh
+npm run build  # Build C3 autostart without flashing
+npm run flash  # Build and flash C3 autostart to /dev/ttyACM0
+```
+
+After flashing, the device runs automatically on every power-on/reset: send ON
+20 times, wait 3 seconds, send ON 20 more times, then sleep until a power cycle
+or hardware reset. No computer, serial commands, or monitor is needed in use.
+The normal build produces no serial logs. Flashing also triggers this sequence.
+Mains-failure detection requires an external circuit that switches device power.
+See [docs/autostart.md](docs/autostart.md) for setup and hardware details.
+
+## RF research setup (Ubuntu / VS Code + PlatformIO)
 
 1. Check `docs/wiring.md` and connect CC1101 to ESP32-S3 with **3.3 V power**, SPI, and GDO0. Use the correctly rated antenna.
 2. Install PlatformIO and build/upload the analyzer:
@@ -40,10 +57,13 @@ Use `-e c3-analyzer` when moving to the smaller ESP32-C3, and change the wires t
 ### Simple npm commands
 
 The commands below use the project's existing `.venv`; `npm install` is not
-needed. The short commands target ESP32-S3 and `/dev/ttyACM0` by default.
+needed. `build` and `flash` target C3 autostart. The analyzer/controller shortcuts
+target ESP32-S3; upload commands use `/dev/ttyACM0`.
 
 | Command | Effect |
 | --- | --- |
+| `npm run build` | Build C3 autostart |
+| `npm run flash` | Build and flash C3 autostart |
 | `npm run build:analyzer` | Build the S3 receiver/analyzer |
 | `npm run flash:analyzer` | Flash the S3 receiver/analyzer |
 | `npm run run:analyzer` | Flash the analyzer and start recording |
@@ -105,13 +125,14 @@ Positive `pulses_us` are GDO0 high durations; negative are GDO0 low durations, i
 Use `s3-autostart` or `c3-autostart` for the production power-failure
 triggered controller. On each boot it sends **20 ON frames**, waits **3 seconds**,
 sends **20 more ON frames**, then sleeps the CC1101 and enters ESP32 deep sleep
-indefinitely. It never enables Wi-Fi. The analyzer remains the default firmware;
+indefinitely. It never enables Wi-Fi. Plain `pio run` defaults to `s3-analyzer`,
+while `npm run build` and `npm run flash` select `c3-autostart`;
 flashing or resetting autostart can trigger ON even when mains power is present.
 
 ```sh
-npm run build:s3:autostart
-npm run flash:s3:autostart
-# Or use build:c3:autostart / flash:c3:autostart
+npm run build
+npm run flash
+# For S3: build:s3:autostart / flash:s3:autostart
 ```
 
 See [docs/autostart.md](docs/autostart.md) for the sequence, safety constraints,
@@ -140,7 +161,7 @@ python3 -m unittest discover -s tests -v
 
 ## Limitations and safety
 
-- Hardware was not available for a physical test; check wiring, CC1101 frequency variant, antenna, and USB port.
+- Build success alone does not verify RF transmission or inverter response; check wiring, CC1101 frequency variant, antenna, and USB port.
 - Raw async capture is best for OOK/ASK pulse remotes. It does not automatically find carrier frequency, FSK parameters, packet synchronization, or encrypted/rolling codes.
 - CC1101 `receiveDirectAsync` streams continuous demodulated data; without a true signal the GDO0 output may produce noise. Raise `min`, adjust `gap`, or isolate the remote during testing.
 - RadioLib is pinned to 7.8.1 because 8.x introduces breaking API changes.

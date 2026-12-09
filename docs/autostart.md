@@ -29,8 +29,19 @@ Disconnect the inverter from sensitive loads while testing.
 
 ## Build and flash
 
-These builds are intentionally **not the default**: the default remains the
-receive-only analyzer to avoid surprise transmissions.
+For normal **ESP32-C3** operation use:
+
+```sh
+npm run build  # Compile only; does not change the connected device
+npm run flash  # Compile and install; the device then sends ON automatically
+```
+
+No monitor or serial command is required after installation. The firmware stays
+in flash and starts whenever power is supplied. Production serial output is
+silent by default.
+
+These shortcuts select `c3-autostart`. Plain `pio run` still defaults to
+`s3-analyzer`. Explicit board-specific commands are also available:
 
 ```sh
 npm run build:s3:autostart
@@ -40,7 +51,22 @@ npm run build:c3:autostart
 npm run flash:c3:autostart
 ```
 
-The `npm` shortcuts expect `.venv/bin/pio` and `/dev/ttyACM0`. Alternatively:
+The `npm` shortcuts expect `.venv/bin/pio` and `/dev/ttyACM0`.
+For a fresh checkout, install the tooling first (`npm install` is not needed):
+
+```sh
+python3 -m venv .venv
+.venv/bin/pip install platformio
+.venv/bin/pip install -r tools/requirements.txt
+```
+
+If the device uses another port, specify it explicitly, for example:
+
+```sh
+.venv/bin/pio run -e c3-autostart -t upload --upload-port /dev/ttyACM1
+```
+
+Alternatively, with PlatformIO on PATH:
 
 ```sh
 pio run -e s3-autostart -t upload
