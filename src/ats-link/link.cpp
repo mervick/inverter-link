@@ -7,6 +7,7 @@
 #include <string.h>
 #include "ats_config.h"
 #include "ats_link.h"
+#include "ats_debug.h"
 
 namespace ats {
 namespace {
@@ -14,37 +15,74 @@ const uint8_t *peerMac = nullptr;
 QueueHandle_t rxQueue = nullptr;
 bool wifiStarted = false;
 bool nowStarted = false;
+#ifdef ATS_DEBUG
+struct RxLog { uint8_t mac[6]; int len; const char *reason; };
+QueueHandle_t logQueue = nullptr;
+void logReceive(const uint8_t *mac, int len, const char *reason) {
+  if (!logQueue) return;
+  RxLog entry{};
+  if (mac) memcpy(entry.mac, mac, 6);
+  entry.len = len;
+  entry.reason = reason;
+  xQueueSend(logQueue, &entry, 0); // Never print/block in the Wi-Fi callback.
+}
+#else
+void logReceive(const uint8_t *, int, const char *) {}
+#endif
 
 void onReceive(const uint8_t *mac, const uint8_t *data, int len) {
   // Arduino-ESP32 2.x / ESP-IDF 4.4 callback signature. Never drive GPIO here.
-  if (!peerMac || !rxQueue || !mac || !data || len != static_cast<int>(sizeof(Packet)) ||
-      memcmp(mac, peerMac, 6) != 0) return;
+  if (!peerMac || !rxQueue || !mac || !data) {
+    logReceive(mac, len, "not ready/null data"); return;
+  }
+  if (memcmp(mac, peerMac, 6) != 0) {
+    logReceive(mac, len, "unexpected sender"); return;
+  }
+  if (len != static_cast<int>(sizeof(Packet))) {
+    logReceive(mac, len, "wrong length"); return;
+  }
   Packet packet;
   memcpy(&packet, data, sizeof(packet));
-  if (valid(packet)) xQueueSend(rxQueue, &packet, 0);
+  if (!valid(packet)) { logReceive(mac, len, "invalid packet"); return; }
+  logReceive(mac, len, xQueueSend(rxQueue, &packet, 0) == pdTRUE
+      ? "queued" : "RX queue full");
 }
 }
 
 bool begin(Role role) {
-  if (!ats_config::configured) return false;
+#ifdef ATS_DEBUG
+  if (!logQueue) logQueue = xQueueCreate(16, sizeof(RxLog));
+  if (!logQueue) { ATS_LOG("error: diagnostic queue allocation failed"); return false; }
+#endif
+  if (!ats_config::configured) { ATS_LOG("error: pairing not configured"); return false; }
   const uint8_t *selfMac = role == Role::Station ? ats_config::stationMac : ats_config::receiverMac;
   peerMac = role == Role::Station ? ats_config::receiverMac : ats_config::stationMac;
   if (!rxQueue) rxQueue = xQueueCreate(8, sizeof(Packet));
-  if (!rxQueue) return false;
+  if (!rxQueue) { ATS_LOG("error: RX queue allocation failed"); return false; }
 
   WiFi.persistent(false);
   wifiStarted = true;
-  if (!WiFi.mode(WIFI_STA)) { end(); return false; }
+  if (!WiFi.mode(WIFI_STA)) { ATS_LOG("error: Wi-Fi STA start failed"); end(); return false; }
   WiFi.setAutoReconnect(false);
   WiFi.disconnect(false, false); // no association with an access point
-  uint8_t actualMac[6];
-  if (esp_wifi_get_mac(WIFI_IF_STA, actualMac) != ESP_OK ||
-      memcmp(actualMac, selfMac, sizeof(actualMac)) != 0 ||
-      esp_wifi_set_channel(ats_config::channel, WIFI_SECOND_CHAN_NONE) != ESP_OK ||
-      esp_wifi_set_ps(WIFI_PS_NONE) != ESP_OK ||
-      esp_now_init() != ESP_OK) {
-    end();
-    return false;
+  uint8_t actualMac[6]{};
+  if (esp_wifi_get_mac(WIFI_IF_STA, actualMac) != ESP_OK) {
+    ATS_LOG("error: cannot read STA MAC"); end(); return false;
+  }
+  ATS_LOG("self=%02X:%02X:%02X:%02X:%02X:%02X expected=%02X:%02X:%02X:%02X:%02X:%02X",
+      actualMac[0], actualMac[1], actualMac[2], actualMac[3], actualMac[4], actualMac[5],
+      selfMac[0], selfMac[1], selfMac[2], selfMac[3], selfMac[4], selfMac[5]);
+  if (memcmp(actualMac, selfMac, sizeof(actualMac)) != 0) {
+    ATS_LOG("error: configured self MAC mismatch"); end(); return false;
+  }
+  if (esp_wifi_set_channel(ats_config::channel, WIFI_SECOND_CHAN_NONE) != ESP_OK) {
+    ATS_LOG("error: channel setup failed"); end(); return false;
+  }
+  if (esp_wifi_set_ps(WIFI_PS_NONE) != ESP_OK) {
+    ATS_LOG("error: Wi-Fi power-save setup failed"); end(); return false;
+  }
+  if (esp_now_init() != ESP_OK) {
+    ATS_LOG("error: ESP-NOW init failed"); end(); return false;
   }
   nowStarted = true;
   esp_now_peer_info_t peer{};
@@ -56,9 +94,12 @@ bool begin(Role role) {
   if (esp_now_set_pmk(ats_config::pmk) != ESP_OK ||
       esp_now_add_peer(&peer) != ESP_OK ||
       esp_now_register_recv_cb(onReceive) != ESP_OK) {
+    ATS_LOG("error: ESP-NOW key/peer/callback setup failed");
     end();
     return false;
   }
+  ATS_LOG("ESP-NOW ready channel=%u peer=%02X:%02X:%02X:%02X:%02X:%02X",
+      ats_config::channel, peerMac[0], peerMac[1], peerMac[2], peerMac[3], peerMac[4], peerMac[5]);
   return true;
 }
 
@@ -67,6 +108,15 @@ bool send(const Packet &packet) {
       esp_now_send(peerMac, reinterpret_cast<const uint8_t *>(&packet), sizeof(packet)) == ESP_OK;
 }
 bool receive(Packet &packet) {
+#ifdef ATS_DEBUG
+  RxLog entry;
+  // Bound diagnostics work so traffic cannot delay the relay deadline indefinitely.
+  for (unsigned i = 0; i < 4 && logQueue && xQueueReceive(logQueue, &entry, 0) == pdTRUE; ++i) {
+    ATS_LOG("RX from=%02X:%02X:%02X:%02X:%02X:%02X bytes=%d %s",
+        entry.mac[0], entry.mac[1], entry.mac[2], entry.mac[3], entry.mac[4], entry.mac[5],
+        entry.len, entry.reason);
+  }
+#endif
   return rxQueue && xQueueReceive(rxQueue, &packet, 0) == pdTRUE;
 }
 void end() {

@@ -152,3 +152,10 @@ independently. See [RF protocol](docs/protocol.md).
   monitoring can establish that transfer is safe.
 - Bench-test with isolated low-voltage supplies, no live relay contacts,
   and no critical inverter loads. Never connect an ESP32 GPIO to mains or 5 V logic.
+
+## Live ATS logs
+
+Connect the ATS receiver by USB and run `npm run run:ats-debug` to flash the
+diagnostic firmware and open live logs. Use `npm run monitor:ats` to reopen
+the monitor without flashing. Press RESET with the monitor open, then restart
+the station. See [diagnostic steps and log meanings](docs/ats.md#live-ats-diagnostics).

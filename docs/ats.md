@@ -78,3 +78,43 @@ The receiver will not wake on new radio commands while in deep sleep.
 It requires a power cycle/reset; if the inverter remains powered across
 mains interruptions, the receiver must be power-cycled to accept a new event.
 If no request arrives after boot, the receiver remains listening.
+
+## Live ATS diagnostics
+
+Connect the **ATS receiver** by USB, then run:
+
+```sh
+npm run run:ats-debug
+```
+
+This flashes `ats-debug` and opens the live USB log at 115200 baud. To reopen
+logs without flashing: `npm run monitor:ats`. Press RESET after opening the
+monitor to see startup, then restart the station with `autostart-ats`.
+Only one program can use the serial port at a time. For another port, use
+`.venv/bin/pio device monitor -e ats-debug --port /dev/ttyACM1 --baud 115200`.
+
+The log shows actual/expected receiver MAC, station MAC, channel, startup
+errors, received packet length/sender and rejection reason, event ID,
+relay/dry-run result, ACK enqueue result, a heartbeat every 5 seconds, and
+entry into deep sleep. Keys are never printed. `ACK enqueue=OK` means only
+that the send API accepted the ACK, not that the station received it.
+Diagnostics are queued from the Wi-Fi callback and printed in the main loop;
+under heavy traffic diagnostic entries may be dropped.
+
+- `configured self MAC mismatch`: check `ATS_RECEIVER_MAC` in
+  `include/ats_config.local.h` against the receiver's actual MAC.
+- `ESP-NOW ready` and `waiting for ACTIVATE`, with no `RX`: no packet reached
+  the application callback. Check station startup, both MACs, matching keys
+  and channel on both builds, receiver power and range. Packets rejected by
+  the radio/ESP-NOW layer (including decryption failures) are not visible here.
+- `unexpected sender`, `wrong length`, `invalid packet`: the callback received
+  data, but the application rejected it for the logged reason.
+- `result=3`: communication works in dry-run mode; relay output is disabled.
+- `result=1`: GPIO4 was driven LOW; this is not physical contact feedback.
+- `entering deep sleep`: the receiver stopped listening. Reset/power-cycle
+  it before another test; even dry-run ends after the 30-second event window.
+
+The debug build preserves the local relay setting and duplicate protection;
+flashing it does not disable relay output if already enabled. Test with relay
+contacts disconnected from ATS/mains. USB logging adds timing overhead.
+Return to the normal firmware with `npm run flash:ats` after diagnosis.
