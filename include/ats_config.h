@@ -11,7 +11,7 @@
 #define ATS_RECEIVER_MAC {0, 0, 0, 0, 0, 0}
 #define ATS_PMK {0}
 #define ATS_LMK {0}
-#define ATS_RELAY_ENABLED 0
+#define ATS_RELAY_ENABLED 1
 #define ATS_CHANNEL 1
 #endif
 
@@ -26,6 +26,6 @@ constexpr uint8_t channel = ATS_CHANNEL;
 // Verified on the station: higher Wi-Fi power caused one-way ESP-NOW loss.
 constexpr int8_t stationTxPowerDbm = 14;
 constexpr uint8_t relayPin = 4;
-constexpr uint32_t pulseMs = 30000;
+constexpr uint32_t pulseMs = 10000;
 static_assert(channel >= 1 && channel <= 13, "Invalid ESP-NOW channel");
 }
