@@ -18,6 +18,13 @@ bool nowStarted = false;
 #ifdef ATS_DEBUG
 struct RxLog { uint8_t mac[6]; int len; const char *reason; bool transmit; };
 QueueHandle_t logQueue = nullptr;
+void logChannel() {
+  uint8_t primary = 0;
+  wifi_second_chan_t secondary = WIFI_SECOND_CHAN_NONE;
+  const esp_err_t status = esp_wifi_get_channel(&primary, &secondary);
+  ATS_LOG("radio actual_channel=%u configured_channel=%u get_channel_status=%d",
+      primary, ats_config::channel, static_cast<int>(status));
+}
 void logReceive(const uint8_t *mac, int len, const char *reason) {
   if (!logQueue) return;
   RxLog entry{};
@@ -119,11 +126,19 @@ bool begin(Role role) {
 bool send(const Packet &packet) {
   if (!nowStarted || !valid(packet)) return false;
   const esp_err_t status = esp_now_send(peerMac, reinterpret_cast<const uint8_t *>(&packet), sizeof(packet));
+#ifdef ATS_DEBUG
+  logChannel();
+#endif
   ATS_LOG("TX API status=%d kind=%u", static_cast<int>(status), static_cast<unsigned>(packet.kind));
   return status == ESP_OK;
 }
 bool receive(Packet &packet) {
 #ifdef ATS_DEBUG
+  static uint32_t lastRadioStatus = 0;
+  if (static_cast<uint32_t>(millis() - lastRadioStatus) >= 5000) {
+    lastRadioStatus = millis();
+    logChannel();
+  }
   RxLog entry;
   // Bound diagnostics work so traffic cannot delay the relay deadline indefinitely.
   for (unsigned i = 0; i < 4 && logQueue && xQueueReceive(logQueue, &entry, 0) == pdTRUE; ++i) {
