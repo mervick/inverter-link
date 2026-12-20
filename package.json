@@ -2,6 +2,10 @@
   "name": "inverter-link",
   "private": true,
   "scripts": {
+    "build:ats-peer-debug": ".venv/bin/pio run -e ats-peer-debug",
+    "flash:ats-peer-debug": ".venv/bin/pio run -e ats-peer-debug -t upload --upload-port /dev/ttyACM0",
+    "monitor:ats-peer-debug": ".venv/bin/pio device monitor -e ats-peer-debug --port /dev/ttyACM0 --baud 115200",
+    "run:ats-peer-debug": "npm run flash:ats-peer-debug && npm run monitor:ats-peer-debug",
     "build:station-debug": ".venv/bin/pio run -e station-debug",
     "flash:station-debug": ".venv/bin/pio run -e station-debug -t upload --upload-port /dev/ttyACM1",
     "monitor:station-debug": ".venv/bin/pio device monitor -e station-debug --port /dev/ttyACM1 --baud 115200",

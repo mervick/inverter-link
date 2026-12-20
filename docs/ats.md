@@ -157,26 +157,26 @@ Both debug builds queue the ESP-NOW send callback result for main-loop logs:
 acceptance. `TX API status=0` only means enqueue succeeded. Callbacks never
 print from the Wi-Fi task; bounded diagnostic queues may drop log entries.
 
-### Always-awake station bench firmware
+### Always-awake bidirectional bench firmware
 
-`station-debug` builds only `station-debug/` and `ats-link/`. It initializes
-the station ESP-NOW role using the existing private configuration, polls
-receive/TX diagnostics continuously and keeps USB/Wi-Fi powered. It does
-not initialize CC1101, transmit RF ON bursts, or enter deep sleep, including
-on ESP-NOW setup failure. A heartbeat reports readiness every 5 seconds.
+`station-debug` and `ats-peer-debug` share `station-debug/` and `ats-link/`,
+using Station and Receiver roles respectively. Both stay awake with USB
+and encrypted ESP-NOW; neither initializes CC1101 nor drives relay GPIO.
+Both use existing local pairing MACs and keys. `send` creates a fresh event
+ID and transmits PROBE, which the peer replies to with PROBE_ACK. No relay
+ACTIVATE is sent. Production parsers reject both diagnostic message kinds;
+only builds with ATS_DEBUG_PROBE accept them. A reply only counts for the
+latest nonzero event ID, preventing stale channel-test replies from passing.
 
-`send` submits one ACTIVATE using the boot's event ID; there are no periodic
-requests or inverter retries. `status` and `help` are read-only commands.
-An ACK only counts when its event ID matches. The reported ACK state means
-an ACK has been received for this boot's event, not necessarily the latest
-manual send. Reset generates a new event. Existing receiver pulse limits,
-duplicate handling and sleep remain in effect, and enabled relay output
-can still actuate on ACTIVATE. No keys or MACs are regenerated.
+Commands: `send`, `status`, `help`, `channel 1..13`. Channel changes are
+volatile and must be applied to both boards. Debug peers use channel 0 to
+follow the explicitly selected local channel; encryption remains enabled.
+Peer readback checks registered LMK, MAC, encryption, channel and interface
+without printing key values. Normal peers retain their configured channel.
 
-Scripts `build:station-debug`, `flash:station-debug`,
-`monitor:station-debug`, `run:station-debug` target the station on
-`/dev/ttyACM1`; verify USB identity and override ports with PlatformIO when
-needed. After bench diagnosis, restore normal `autostart-ats` on the station.
+Scripts target `/dev/ttyACM1` for `station-debug`, `/dev/ttyACM0` for
+`ats-peer-debug`; verify identities or supply explicit PlatformIO ports.
+Restore `autostart-ats` and `ats` on the correct boards after diagnosis.
 
 ### Receiver peer radio metadata
 

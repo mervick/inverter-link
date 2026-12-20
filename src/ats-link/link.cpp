@@ -129,7 +129,11 @@ bool begin(Role role) {
   esp_now_peer_info_t peer{};
   memcpy(peer.peer_addr, peerMac, 6);
   memcpy(peer.lmk, ats_config::lmk, sizeof(peer.lmk));
+#ifdef ATS_DEBUG_PROBE
+  peer.channel = 0; // Follow explicitly selected local channel during bench tests.
+#else
   peer.channel = ats_config::channel;
+#endif
   peer.ifidx = WIFI_IF_STA;
   peer.encrypt = true;
   if (esp_now_set_pmk(ats_config::pmk) != ESP_OK ||
@@ -140,6 +144,13 @@ bool begin(Role role) {
     return false;
   }
 #ifdef ATS_DEBUG
+  esp_now_peer_info_t registeredPeer{};
+  const esp_err_t peerStatus = esp_now_get_peer(peerMac, &registeredPeer);
+  ATS_LOG("peer readback status=%d encrypted=%u LMK_match=%u channel=%u interface=%u MAC_match=%u",
+      static_cast<int>(peerStatus), registeredPeer.encrypt,
+      peerStatus == ESP_OK && memcmp(registeredPeer.lmk, ats_config::lmk, 16) == 0,
+      registeredPeer.channel, static_cast<unsigned>(registeredPeer.ifidx),
+      peerStatus == ESP_OK && memcmp(registeredPeer.peer_addr, peerMac, 6) == 0);
   if (esp_now_register_send_cb(onSend) != ESP_OK) {
     ATS_LOG("error: send diagnostic callback setup failed"); end(); return false;
   }
@@ -161,6 +172,16 @@ bool begin(Role role) {
       ats_config::channel, peerMac[0], peerMac[1], peerMac[2], peerMac[3], peerMac[4], peerMac[5]);
   return true;
 }
+
+#ifdef ATS_DEBUG_PROBE
+bool debugSetChannel(uint8_t channel) {
+  if (!nowStarted || channel < 1 || channel > 13) return false;
+  const esp_err_t status = esp_wifi_set_channel(channel, WIFI_SECOND_CHAN_NONE);
+  logChannel();
+  ATS_LOG("debug channel change requested=%u status=%d", channel, static_cast<int>(status));
+  return status == ESP_OK;
+}
+#endif
 
 bool send(const Packet &packet) {
   if (!nowStarted || !valid(packet)) return false;
