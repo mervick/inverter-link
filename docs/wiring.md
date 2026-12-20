@@ -1,25 +1,24 @@
 # Hardware wiring and power
 
-This guide covers the ESP32-S3 dual-USB-C development board in the project photos, the optional ESP32-C3 SuperMini, and the **CC1101** sub-GHz radio module with an external antenna.
+This guide covers the ESP32-C3 SuperMini and the **CC1101** sub-GHz radio module with an external antenna.
 
 > **Before wiring:** Disconnect **all** power. Check the actual silkscreen markings on both boards and verify the pinout with the seller's documentation if any label is unclear. The CC1101 breakout in the photo has a 2x4 connector, but the visible photo is **not sufficient to establish its physical pin order**. Never wire by position alone.
 
-## 1. CC1101 to ESP32-S3 / ESP32-C3
+## 1. CC1101 to ESP32-C3
 
 These are **GPIO numbers** (the numbers printed on the ESP32 board), not physical header-position indices.
 
-| CC1101 marking | ESP32-S3 dual USB-C | ESP32-C3 SuperMini | Purpose |
-| --- | --- | --- | --- |
-| VCC / VDD / 3.3V | **3V3** | **3V3** | Regulated 3.3 V supply |
-| GND | **GND** | **GND** | Common ground |
-| SCK / SCLK | **GPIO12** | **GPIO5** | SPI clock |
-| MISO / SO | **GPIO13** | **GPIO7** | Radio → ESP32 |
-| MOSI / SI | **GPIO11** | **GPIO6** | ESP32 → radio |
-| CSN / CS / SS | **GPIO10** | **GPIO4** | SPI chip select |
-| GDO0 / GD0 | **GPIO9** | **GPIO3** | Demodulated pulse input |
-| GDO2 / GD2 | Not connected | Not connected | Not used by current firmware |
+| CC1101 marking | ESP32-C3 SuperMini | Purpose |
+| --- | --- | --- |
+| VCC / VDD / 3.3V | **3V3** | Regulated 3.3 V supply |
+| GND | **GND** | Common ground |
+| SCK / SCLK | **GPIO5** | SPI clock |
+| MISO / SO | **GPIO7** | Radio → ESP32 |
+| MOSI / SI | **GPIO6** | ESP32 → radio |
+| CSN / CS / SS | **GPIO4** | SPI chip select |
+| GDO0 / GD0 | **GPIO3** | Demodulated pulse input |
+| GDO2 / GD2 | Not connected | Not used by current firmware |
 
-The S3 photographed board has labels 9, 10, 11, 12, 13 near the lower portion of the left header when both USB connectors point downward. Find **3V3** and **GND** by their printed labels; do not substitute **5Vin** for **3V3**.
 
 The pins are configured in [`include/board_pins.h`](../include/board_pins.h). Any wiring changes must match that file.
 
@@ -32,7 +31,7 @@ The pins are configured in [`include/board_pins.h`](../include/board_pins.h). An
 Use **one power input to the ESP32**, and power CC1101 from the ESP32's regulated **3V3** pin (provided the development board's regulator can deliver enough current).
 
 ```text
-                 ESP32-S3 (or ESP32-C3)
+                 ESP32-C3
                   +-----------------+
   5 V input ----->| USB-C or 5Vin   |
                   |                 |
@@ -47,10 +46,9 @@ Choose **exactly one** of these supply modes:
 ### A. Development and debugging: computer USB-C (recommended)
 
 1. Wire the CC1101 per the table above while USB is unplugged.
-2. Connect ESP32-S3 to your computer via a **data-capable** USB-C cable.
+2. Connect ESP32-C3 to your computer via a **data-capable** USB-C cable.
 3. The ESP32's on-board regulator supplies 3.3 V to CC1101.
 4. Upload the analyzer and read logs through the serial port.
-5. Two-USB-C clones may use one connector for native USB and another for USB-UART. Test which port enumerates on your PC; do not connect both simultaneously unless the board's specific schematic permits it.
 
 No separate CC1101 supply is required in this mode.
 
@@ -59,11 +57,11 @@ No separate CC1101 supply is required in this mode.
 1. Disconnect the ESP32 from the computer.
 2. Connect a regulated 5 V USB power adapter (suggested capacity **at least 1 A**, preferably 2 A) to one ESP32 USB-C port.
 3. Leave CC1101 connected to ESP32 **3V3** and **GND** as before.
-4. The firmware starts automatically at power-up. The present controller firmware **does not yet operate the inverter**, and USB serial logs are not remotely available.
+4. The firmware starts automatically at power-up. The selected firmware runs at startup; check the mode before powering it. USB serial logs are not remotely available.
 
 ### C. Installed in the power station: regulated external 5 V to 5Vin
 
-Only do this after **identifying and verifying the actual `5Vin` / `5V` input** on your exact development board, including whether it is rated for external supply. The photographed S3 board appears to expose a `5Vin` marking near the bottom-left header; confirm on the physical board.
+Only do this after **identifying and verifying the actual `5Vin` / `5V` input** on your exact development board, including whether it is rated for external supply.
 
 ```text
 STATION BATTERY DC SIDE
@@ -118,5 +116,5 @@ On compatible ESP32 boards, an **accurate, stable 3.3 V** supply may be fed thro
 
 - CC1101 does not automatically identify a radio remote's carrier frequency or protocol. The analyzer starts at a **hypothetical** 433.92 MHz OOK mode.
 - The current analyzer is receive-only; its logs are created **on the computer** while USB serial is connected.
-- The current controller is deliberately non-transmitting. There is no verified inverter on/off command, feedback mechanism, or web control yet.
+- The controller can transmit the captured ON/OFF commands. No inverter or ATS position feedback is available.
 - Do not assume that a hypothetical RF transmit command guarantees the inverter's actual power state.

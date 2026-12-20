@@ -8,3 +8,4 @@ __pycache__/
 captures/
 *.jsonl
 .DS_Store
+/include/ats_config.local.h

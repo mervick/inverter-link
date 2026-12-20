@@ -1,6 +1,6 @@
 # Automatic inverter startup firmware
 
-The `s3-autostart` and `c3-autostart` firmware builds are intended for a
+The `autostart` firmware is intended for a
 battery-powered controller whose **supply is switched on by the mains-failure
 detector**. No mains detection is performed in firmware.
 
@@ -40,16 +40,15 @@ No monitor or serial command is required after installation. The firmware stays
 in flash and starts whenever power is supplied. Production serial output is
 silent by default.
 
-These shortcuts select `c3-autostart`. Plain `pio run` still defaults to
-`s3-analyzer`. Explicit board-specific commands are also available:
+These shortcuts select `autostart`. Plain `pio run` defaults to
+`analyzer`. Explicit commands are also available:
 
 ```sh
-npm run build:s3:autostart
-npm run flash:s3:autostart
-
-npm run build:c3:autostart
-npm run flash:c3:autostart
+npm run build:autostart
+npm run flash:autostart
 ```
+
+The optional `autostart-ats` mode adds the [ESP-NOW link](ats.md) without changing the default build.
 
 The `npm` shortcuts expect `.venv/bin/pio` and `/dev/ttyACM0`.
 For a fresh checkout, install the tooling first (`npm install` is not needed):
@@ -63,14 +62,13 @@ python3 -m venv .venv
 If the device uses another port, specify it explicitly, for example:
 
 ```sh
-.venv/bin/pio run -e c3-autostart -t upload --upload-port /dev/ttyACM1
+.venv/bin/pio run -e autostart -t upload --upload-port /dev/ttyACM1
 ```
 
 Alternatively, with PlatformIO on PATH:
 
 ```sh
-pio run -e s3-autostart -t upload
-pio run -e c3-autostart -t upload
+pio run -e autostart -t upload
 ```
 
 For optional JSON serial diagnostics add `-D AUTOSTART_DEBUG` to the
@@ -82,7 +80,7 @@ build does not initialize serial or Wi-Fi.
 
 - Wire CC1101 as in `docs/wiring.md` and power it from regulated **3.3 V**.
 - CC1101 CSN must remain HIGH while the ESP32 sleeps. Firmware enables
-  pin hold on GPIO10 (S3) or GPIO4 (C3). A physical **10 kΩ pull-up**
+  pin hold on GPIO4. A physical **10 kΩ pull-up**
   from CC1101 CSN to 3.3 V is recommended for stable sleep when the
   microcontroller is unpowered or booting.
 - Battery runtime also depends on the ESP board's LEDs/LDO and DC-DC

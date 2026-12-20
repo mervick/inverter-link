@@ -52,7 +52,7 @@ fixed across multiple power cycles and button presses.
 
 ## Experimental ON transmission
 
-The `s3-controller` and `c3-controller` firmware expose the serial command
+The `controller` firmware expose the serial command
 `on`. It transmits the observed ON payload 20 times at 433.92 MHz OOK,
 using 400 microsecond short pulses, 1,225 microsecond long pulses, and a 12,300
 microsecond gap between frames. The `toggle` command remains disabled until its

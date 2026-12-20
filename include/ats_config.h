@@ -1,0 +1,29 @@
+#pragma once
+#include <stdint.h>
+
+#if __has_include("ats_config.local.h")
+#include "ats_config.local.h"
+#endif
+
+#ifndef ATS_CONFIGURED
+#define ATS_CONFIGURED 0
+#define ATS_STATION_MAC {0, 0, 0, 0, 0, 0}
+#define ATS_RECEIVER_MAC {0, 0, 0, 0, 0, 0}
+#define ATS_PMK {0}
+#define ATS_LMK {0}
+#define ATS_RELAY_ENABLED 0
+#define ATS_CHANNEL 1
+#endif
+
+namespace ats_config {
+constexpr bool configured = ATS_CONFIGURED != 0;
+constexpr bool relayEnabled = ATS_RELAY_ENABLED != 0;
+constexpr uint8_t stationMac[6] = ATS_STATION_MAC;
+constexpr uint8_t receiverMac[6] = ATS_RECEIVER_MAC;
+constexpr uint8_t pmk[16] = ATS_PMK;
+constexpr uint8_t lmk[16] = ATS_LMK;
+constexpr uint8_t channel = ATS_CHANNEL;
+constexpr uint8_t relayPin = 4;
+constexpr uint32_t pulseMs = 30000;
+static_assert(channel >= 1 && channel <= 13, "Invalid ESP-NOW channel");
+}

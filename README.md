@@ -1,141 +1,91 @@
 # Inverter Link
 
-ESP32-S3 / ESP32-C3 and CC1101 firmware for a custom home power station. Includes RF capture tools, a serial ON/OFF controller, and autonomous inverter startup firmware. For normal ESP32-C3 operation, use the autostart commands below.
+ESP32-C3 SuperMini firmware for a custom power station, CC1101 inverter
+remote control (433.92 MHz OOK) and an optional ESP-NOW ATS request link.
 
-## Components
+## Firmware modes
 
-- `s3-analyzer`, `c3-analyzer`: configurable CC1101 raw asynchronous receiver. Measures transitions on GDO0, segments pulse bursts, streams signed microsecond durations as JSON lines.
-- `s3-controller`, `c3-controller`: serial-controlled transmission of captured ON/OFF frames; `toggle` is disabled.
-- `s3-autostart`, `c3-autostart`: send ON automatically at boot, then enter deep sleep.
-- `c3-ats-test`: USB serial bench test of the 5 V relay module on GPIO4, without wireless communication or autonomous transfer.
-- `tools/rf_analyzer.py`: live console output and persistent timestamped JSONL recordings; offline capture comparison.
-
-The captured remote uses **433.92 MHz OOK**; see [docs/protocol.md](docs/protocol.md) for the captured frames. CC1101 is not a wideband spectrum analyzer and this firmware is not a universal decoder.
-
-## Normal operation: ESP32-C3 autostart
-
-With the project virtual environment installed and the C3 connected over USB:
-
-```sh
-npm run build  # Build C3 autostart without flashing
-npm run flash  # Build and flash C3 autostart to /dev/ttyACM0
-```
-
-After flashing, the device runs automatically on every power-on/reset: send ON
-20 times, wait 3 seconds, send ON 20 more times, then sleep until a power cycle
-or hardware reset. No computer, serial commands, or monitor is needed in use.
-The normal build produces no serial logs. Flashing also triggers this sequence.
-Mains-failure detection requires an external circuit that switches device power.
-See [docs/autostart.md](docs/autostart.md) for setup and hardware details.
-
-## ATS receiver: relay bench test (ESP32-C3)
-
-Test only with an isolated low-voltage supply and the relay's COM/NO/NC
-contacts disconnected from the ATS, mains, and inverter circuits. Verify the
-relay module's 3.3 V input compatibility and polarity independently before
-connecting GPIO4. Do not connect a 5 V-driven signal to an ESP32 GPIO.
-
-Connect the new ESP32-C3 to the computer over USB and run:
-
-```sh
-npm run build:ats    # Compile the relay test
-npm run flash:ats    # Flash to /dev/ttyACM0
-npm run monitor:ats  # Open the serial monitor
-npm run run:ats      # Flash and open the monitor
-```
-
-Send commands terminated by Enter (115200 baud):
-
-| Command | Effect |
+| Mode | Function |
 | --- | --- |
-| `on` | Command GPIO4 active |
-| `off` | Release GPIO4 (input, high impedance, no pulls) |
-| `status` | Show commanded state, GPIO mode and drive level (not contact feedback) |
-| `mac` | Print the Wi-Fi STA MAC without starting the radio |
-| `help` | List commands |
+| `analyzer` | Capture raw CC1101 RF frames |
+| `controller` | Send the captured inverter ON/OFF codes via USB serial |
+| `autostart` | Original automatic inverter startup; no Wi-Fi |
+| `autostart-ats` | Original startup plus encrypted ESP-NOW request/ACK and bounded retries |
+| `ats` | ESP-NOW receiver; optional 30-second relay pulse, then deep sleep |
+| `test-ats` | Manual USB serial relay test, no wireless or automatic switching |
 
-Default polarity is active LOW, matching the confirmed relay module. At
-startup and after `off`, GPIO4 is configured as INPUT (high impedance,
-no internal pull-up or pull-down). No inactive voltage is actively driven.
-The relay must independently turn off when its IN is disconnected.
-Only `on` configures GPIO4 as OUTPUT and drives LOW. The GPIO state before
-setup is not guaranteed. High impedance is not 5 V tolerance: if IN rises
-above the GPIO's rated voltage when disconnected, use a suitable level
-interface before connecting it. For active-HIGH modules, change
-`ATS_RELAY_ACTIVE_HIGH` to 1 in the `c3-ats-test` environment. An `on` command
-remains active until `off` or reset; closing the monitor does not switch it
-off. No Wi-Fi, ESP-NOW, CC1101, or production transfer logic is enabled.
+The normal `npm run build` and `npm run flash` still target the original
+`autostart`. All builds target ESP32-C3; plain `pio run` selects `analyzer`.
 
-To read the factory MAC without replacing a firmware, connect the new board
-and use `npm run mac`. This requires the PlatformIO Espressif tool package
-installed by a prior build; it enters the bootloader, reads the MAC, and
-leaves the chip in the bootloader without changing flash.
-
-The existing station autostart builds and `npm run build` / `npm run flash`
-remain unchanged.
-
-## RF research setup (Ubuntu / VS Code + PlatformIO)
-
-1. Check `docs/wiring.md` and connect CC1101 to ESP32-S3 with **3.3 V power**, SPI, and GDO0. Use the correctly rated antenna.
-2. Install PlatformIO and build/upload the analyzer:
-
-   ```sh
-   pio run -e s3-analyzer -t upload
-   pio device list
-   ```
-
-3. Create a Python environment and install the serial dependency:
-
-   ```sh
-   python3 -m venv .venv
-   .venv/bin/pip install -r tools/requirements.txt
-   .venv/bin/python tools/rf_analyzer.py record --port /dev/ttyACM0 --interactive
-   ```
-
-4. Press the inverter remote button several times. Captures appear in the terminal and are automatically saved to `captures/YYYYMMDDTHHMMSSZ.jsonl`.
-5. Analyze the saved session:
-
-   ```sh
-   .venv/bin/python tools/rf_analyzer.py analyze captures/YOUR_SESSION.jsonl
-   ```
-
-Use `-e c3-analyzer` when moving to the smaller ESP32-C3, and change the wires to match `docs/wiring.md`. The compiled binaries are **not interchangeable**.
-
-### Simple npm commands
-
-The commands below use the project's existing `.venv`; `npm install` is not
-needed. `build` and `flash` target C3 autostart. The analyzer/controller shortcuts
-target ESP32-S3; upload commands use `/dev/ttyACM0`.
-
-| Command | Effect |
-| --- | --- |
-| `npm run build` | Build C3 autostart |
-| `npm run flash` | Build and flash C3 autostart |
-| `npm run build:analyzer` | Build the S3 receiver/analyzer |
-| `npm run flash:analyzer` | Flash the S3 receiver/analyzer |
-| `npm run run:analyzer` | Flash the analyzer and start recording |
-| `npm run capture` | Start recording without flashing |
-| `npm run build:controller` | Build the S3 transmitter/controller |
-| `npm run flash:controller` | Flash the S3 transmitter/controller |
-| `npm run run:controller` | Flash the controller and open its console |
-| `npm run monitor` | Open the controller console without flashing |
-| `npm run test` | Run desktop tests |
-
-Analyze a saved capture by passing its path after `--`:
+## Setup (Ubuntu / VS Code + PlatformIO)
 
 ```sh
-npm run analyze -- captures/20261121T031719Z.jsonl
+python3 -m venv .venv
+.venv/bin/pip install platformio
+.venv/bin/pip install -r tools/requirements.txt
 ```
 
-Explicit C3 commands are also available, for example:
+The npm scripts use `.venv` and `/dev/ttyACM0`. No npm install is needed.
+Each mode has `npm run build:<mode>` and `npm run flash:<mode>`. For another
+USB port: `.venv/bin/pio run -e test-ats -t upload --upload-port /dev/ttyACM1`.
+
+## Original autostart
 
 ```sh
-npm run build:c3:analyzer
-npm run flash:c3:controller
+npm run build
+npm run flash
 ```
 
-Only one firmware fits on the ESP32 at a time. `run:analyzer` installs the
-receiver; `run:controller` replaces it with the transmitter.
+The unchanged sequence is 20 ON frames, 3 seconds, 20 ON frames, then
+CC1101 sleep, SPI shutdown, CSN hold HIGH, ESP32 deep sleep without wake
+sources. A reset/flash also triggers ON; see [autostart](docs/autostart.md)
+and [wiring](docs/wiring.md) before connecting any load.
+
+## ATS test and ESP-NOW configuration
+
+```sh
+npm run run:test-ats
+```
+
+Manual commands (115200 baud): `on`, `off`, `status`, `mac`, `help`.
+GPIO4 defaults to Hi-Z (INPUT without pulls), `on` drives LOW, `off`
+releases GPIO4. The `on` command remains active until `off` or reset;
+closing the monitor does not turn it off. For an active-HIGH bench module,
+change `ATS_RELAY_ACTIVE_HIGH` in `test-ats`. There is no physical contact
+feedback. Disconnect relay contacts from the ATS and all high-voltage
+sources during testing.
+
+Read the factory Wi-Fi STA MAC without reflashing using `npm run mac` (the
+PlatformIO esptool package must have been installed by a previous build).
+It enters the bootloader and leaves the chip there without changing flash.
+
+Use both MACs to configure an encrypted pairing locally:
+
+```sh
+npm run configure:ats -- STATION_MAC ATS_MAC
+npm run flash:ats               # receiver, connected by USB
+npm run flash:autostart-ats     # station, connected by USB
+```
+
+The generated private header is gitignored; both devices must use the same
+configuration. Default is a communication-only dry run. For disconnected
+low-voltage relay testing, enable the output explicitly in the local header
+(`ATS_RELAY_ENABLED 1`) and reflash the receiver. See
+[the ATS workflow and limitations](docs/ats.md) for details.
+
+## RF research
+
+```sh
+npm run run:analyzer
+npm run capture        # record without reflashing
+npm run run:controller
+npm run monitor        # serial console without reflashing
+npm run analyze -- captures/YOUR_SESSION.jsonl
+npm run test
+```
+
+Captures are automatically saved to `captures/YYYYMMDDTHHMMSSZ.jsonl`.
+Only one firmware runs on a device at a time.
 
 ### Serial receiver commands
 
@@ -167,50 +117,18 @@ Positive `pulses_us` are GDO0 high durations; negative are GDO0 low durations, i
 
 `analyze` clusters bursts by a rough timing similarity heuristic; rolling codes, dynamic fields, inverted polarity, other modulations, and protocol framing require deeper investigation.
 
-## Automatic startup on power-on
+### Experimental controller
 
-Use `s3-autostart` or `c3-autostart` for the production power-failure
-triggered controller. On each boot it sends **20 ON frames**, waits **3 seconds**,
-sends **20 more ON frames**, then sleeps the CC1101 and enters ESP32 deep sleep
-indefinitely. It never enables Wi-Fi. Plain `pio run` defaults to `s3-analyzer`,
-while `npm run build` and `npm run flash` select `c3-autostart`;
-flashing or resetting autostart can trigger ON even when mains power is present.
+Serial `status` shows CC1101 initialization status. `on` and `off` transmit
+the captured codes 20 times at 433.92 MHz OOK; `toggle` is deliberately
+disabled because its protocol has not been captured. Verify the response
+independently. See [RF protocol](docs/protocol.md).
 
-```sh
-npm run build
-npm run flash
-# For S3: build:s3:autostart / flash:s3:autostart
-```
+## Limitations
 
-See [docs/autostart.md](docs/autostart.md) for the sequence, safety constraints,
-power use, and optional debug logging.
-
-## Experimental controller
-
-```sh
-pio run -e s3-controller -t upload
-pio device monitor -b 115200
-```
-
-Serial `status` shows CC1101 initialization status. The `toggle` command refuses
-transmission because its protocol has not been captured.
-
-The `on` and `off` commands transmit their captured, user-identified frames 20
-times at 433.92 MHz OOK. Treat this as experimental until the
-transmitted waveform is captured independently and the inverter response is
-verified safely.
-
-## Tests
-
-```sh
-python3 -m unittest discover -s tests -v
-```
-
-## Limitations and safety
-
-- Build success alone does not verify RF transmission or inverter response; check wiring, CC1101 frequency variant, antenna, and USB port.
-- Raw async capture is best for OOK/ASK pulse remotes. It does not automatically find carrier frequency, FSK parameters, packet synchronization, or encrypted/rolling codes.
-- CC1101 `receiveDirectAsync` streams continuous demodulated data; without a true signal the GDO0 output may produce noise. Raise `min`, adjust `gap`, or isolate the remote during testing.
-- RadioLib is pinned to 7.8.1 because 8.x introduces breaking API changes.
-- If the inverter lacks a remote state acknowledgement, never assume a sent command would prove its actual on/off state.
-- Test with no critical loads connected; observe local RF regulations and never connect ESP32 GPIO directly to high-voltage inverter circuitry.
+- RadioLib is pinned to 7.8.1; 8.x introduces breaking API changes.
+- RF transmission and ESP-NOW ACKs do not confirm inverter output or actual
+  ATS position. Only the ATS's independent hardware interlock and source
+  monitoring can establish that transfer is safe.
+- Bench-test with isolated low-voltage supplies, no live relay contacts,
+  and no critical inverter loads. Never connect an ESP32 GPIO to mains or 5 V logic.

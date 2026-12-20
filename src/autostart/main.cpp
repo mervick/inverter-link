@@ -5,6 +5,9 @@
 #include "board_pins.h"
 #include "inverter_transmitter.h"
 #include "radio_device.h"
+#ifdef AUTOSTART_WITH_ATS
+#include "ats_sender.h"
+#endif
 
 namespace {
 constexpr uint32_t SECOND_BURST_DELAY_MS = 3000;
@@ -74,6 +77,10 @@ void setup() {
   Serial.printf("{\"type\":\"transmit_finished\",\"batch\":2,\"status\":%d}\n", secondState);
 #else
   (void)secondState;
+#endif
+
+#ifdef AUTOSTART_WITH_ATS
+  notifyAts();
 #endif
 
   enterDeepSleep(true);
