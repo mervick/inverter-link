@@ -184,3 +184,20 @@ release BOOT to enter the bootloader. For another port use explicit
 Debug logs include `TX ... MAC delivery SUCCESS/FAIL` from the send callback.
 MAC delivery success does not prove application processing; only a matching
 ACK does. `TX API status=0` means the send API accepted the packet.
+
+### Temporary always-awake ESP-NOW station
+
+Use `npm run run:station-debug` for a station on `/dev/ttyACM1` (verify port
+identity first). This ESP-NOW-only build preserves the local MACs, keys and
+channel, keeps USB and Wi-Fi active, and does not use CC1101 or transmit
+inverter ON commands. Serial commands at 115200 baud: `send` sends one
+ACTIVATE, `status` reports link/event/ACK state, `help` lists commands.
+There are no automatic requests. Repeated sends use the same event ID;
+reset creates a new ID. A receiver with relay output enabled may actuate,
+so keep relay contacts disconnected during bench testing.
+
+The receiver still sleeps 30 seconds after accepting an event. Reset the
+receiver, wait for `ESP-NOW ready`, then issue `send` without resetting the
+station. This debug mode consumes power continuously. Restore
+`autostart-ats` afterwards using the correct upload port; the normal flash
+script defaults to `/dev/ttyACM0` and normal firmware sends ON at boot.

@@ -156,3 +156,24 @@ Both debug builds queue the ESP-NOW send callback result for main-loop logs:
 `TX ... MAC delivery SUCCESS/FAIL`. This is MAC-layer delivery, not application
 acceptance. `TX API status=0` only means enqueue succeeded. Callbacks never
 print from the Wi-Fi task; bounded diagnostic queues may drop log entries.
+
+### Always-awake station bench firmware
+
+`station-debug` builds only `station-debug/` and `ats-link/`. It initializes
+the station ESP-NOW role using the existing private configuration, polls
+receive/TX diagnostics continuously and keeps USB/Wi-Fi powered. It does
+not initialize CC1101, transmit RF ON bursts, or enter deep sleep, including
+on ESP-NOW setup failure. A heartbeat reports readiness every 5 seconds.
+
+`send` submits one ACTIVATE using the boot's event ID; there are no periodic
+requests or inverter retries. `status` and `help` are read-only commands.
+An ACK only counts when its event ID matches. The reported ACK state means
+an ACK has been received for this boot's event, not necessarily the latest
+manual send. Reset generates a new event. Existing receiver pulse limits,
+duplicate handling and sleep remain in effect, and enabled relay output
+can still actuate on ACTIVATE. No keys or MACs are regenerated.
+
+Scripts `build:station-debug`, `flash:station-debug`,
+`monitor:station-debug`, `run:station-debug` target the station on
+`/dev/ttyACM1`; verify USB identity and override ports with PlatformIO when
+needed. After bench diagnosis, restore normal `autostart-ats` on the station.

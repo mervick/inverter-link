@@ -2,6 +2,10 @@
   "name": "inverter-link",
   "private": true,
   "scripts": {
+    "build:station-debug": ".venv/bin/pio run -e station-debug",
+    "flash:station-debug": ".venv/bin/pio run -e station-debug -t upload --upload-port /dev/ttyACM1",
+    "monitor:station-debug": ".venv/bin/pio device monitor -e station-debug --port /dev/ttyACM1 --baud 115200",
+    "run:station-debug": "npm run flash:station-debug && npm run monitor:station-debug",
     "build": "npm run build:autostart",
     "flash": "npm run flash:autostart",
     "build:analyzer": ".venv/bin/pio run -e analyzer",
