@@ -49,18 +49,20 @@ Send commands terminated by Enter (115200 baud):
 | Command | Effect |
 | --- | --- |
 | `on` | Command GPIO4 active |
-| `off` | Command GPIO4 inactive |
-| `status` | Show commanded relay state and pin level (not contact feedback) |
+| `off` | Release GPIO4 (input, high impedance, no pulls) |
+| `status` | Show commanded state, GPIO mode and drive level (not contact feedback) |
 | `mac` | Print the Wi-Fi STA MAC without starting the radio |
 | `help` | List commands |
 
-Default polarity is active LOW, matching the confirmed relay module. The
-relay is commanded OFF with GPIO4 HIGH in setup; its pin level before setup
-is not guaranteed. A 3.3 V HIGH only switches the relay off if the module
-supports 3.3 V logic. If the relay remains active, disconnect the module and
-use an appropriate signal-level interface rather than exposing the GPIO to 5 V.
-For active-HIGH modules, change `ATS_RELAY_ACTIVE_HIGH` to 1 in the
-`c3-ats-test` environment. An `on` command
+Default polarity is active LOW, matching the confirmed relay module. At
+startup and after `off`, GPIO4 is configured as INPUT (high impedance,
+no internal pull-up or pull-down). No inactive voltage is actively driven.
+The relay must independently turn off when its IN is disconnected.
+Only `on` configures GPIO4 as OUTPUT and drives LOW. The GPIO state before
+setup is not guaranteed. High impedance is not 5 V tolerance: if IN rises
+above the GPIO's rated voltage when disconnected, use a suitable level
+interface before connecting it. For active-HIGH modules, change
+`ATS_RELAY_ACTIVE_HIGH` to 1 in the `c3-ats-test` environment. An `on` command
 remains active until `off` or reset; closing the monitor does not switch it
 off. No Wi-Fi, ESP-NOW, CC1101, or production transfer logic is enabled.
 
