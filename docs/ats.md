@@ -15,7 +15,7 @@ The configuration tool refuses to overwrite existing keys. Edit
 preserving the keys; reflash both devices after changing addresses, keys or
 channel. A MAC mismatch disables the link. Without configuration,
 `autostart-ats` still performs its two legacy ON bursts and sleeps;
-`ats` drives the configured relay OFF level and sleeps with that level held.
+`ats` leaves the relay GPIO as INPUT and sleeps without output hold.
 
 ## Station (`autostart-ats`)
 
@@ -43,10 +43,10 @@ wake sources. Bluetooth is never started.
 
 ## Receiver (`ats`)
 
-The receiver powers on with the inverter, drives GPIO4 OUTPUT at the configured OFF level
+The receiver powers on with the inverter, sets GPIO4 INPUT without pulls
 before starting ESP-NOW and waits for an encrypted request from the configured
 station. Default configuration acknowledges commands in dry-run mode and
-keeps the relay output at its configured OFF level. To exercise relay output, disconnect all relay
+leaves GPIO4 as INPUT. To exercise relay output, disconnect all relay
 contacts from the ATS/mains and set `ATS_RELAY_ENABLED 1` in the private
 header (or pass `--enable-relay` when generating the first configuration).
 Check 3.3 V input compatibility and the polarity of the entire relay
@@ -56,12 +56,12 @@ On the first valid request, when output is enabled, record the event ID in
 NVS before driving the configured ON level. Issue an application ACK for the same
 event (accepted request, not physical contact feedback). Keep the relay
 active for **10 seconds** (`ats_config::pulseMs`) from the first accepted
-request, then drive GPIO4 OFF, stop ESP-NOW/Wi-Fi and enter deep sleep
-with the GPIO4 OUTPUT OFF level held and no wake sources.
+request, then return GPIO4 to INPUT, stop ESP-NOW/Wi-Fi and enter deep sleep
+without output hold or wake sources.
 During the configured event window, duplicate requests receive the same ACK but
 never extend or restart the pulse. A different event is ignored until the
 next power cycle. The most recent accepted event is stored so a brownout
-reset does not repeat that same event. In dry-run/duplicate mode GPIO4 remains at the configured OFF level; the same configured
+reset does not repeat that same event. In dry-run/duplicate mode GPIO4 remains INPUT; the same configured
 ACK window is used.
 
 No acknowledgement proves actual inverter voltage, relay contact position,
@@ -228,18 +228,16 @@ For the verified dual-board mapping, receiver is `/dev/ttyACM0`, station
 `/dev/ttyACM1`; re-enumerate by MAC before writing firmware. Relay enablement and polarity are set by the private header. ACK DryRun
 verifies communication only, not contacts or ATS transfer.
 
-### Explicit relay OFF, polarity and sleep retention
+### Relay GPIO lifecycle
 
-`ATS_RELAY_ACTIVE_HIGH` in the private header selects polarity of the full
-interface: 1 means HIGH ON / LOW OFF, 0 means LOW ON / HIGH OFF. Fallback
-is 0 for existing active-low wiring. The current private setup is 1 based
-on the report that HIGH energized the relay; physical verification is still
-needed. `ats` and `test-ats` share the same setting; no fixed build flag
-overrides it in the bench firmware.
+`ats` configures GPIO4 INPUT without pulls as the first setup operation,
+then disables old per-pin and global deep-sleep hold. No driven output is
+selected at startup, including on startup-error sleep paths. A fresh
+accepted ACTIVATE drives the ON level for 10000 ms. Timeout returns to
+INPUT before ESP-NOW/Wi-Fi shutdown and deep sleep; output hold is not used.
+Dry-run and duplicate requests never drive a relay output.
 
-The receiver preloads OFF before OUTPUT as the first setup action and
-configures OFF before releasing previous hold. Timeout, dry run and error
-paths drive OFF. Per-pin and deep-sleep GPIO hold retain that level; on
-hold failure the board stays awake with OFF driven. The timer is 10000 ms.
-Cold power/reset before setup and actual relay contacts cannot be verified
-from source/builds. GPIO remains 3.3 V logic, not 5 V tolerant.
+`ATS_RELAY_ACTIVE_HIGH` selects only the active pulse: 1=HIGH, 0=LOW. The
+current private setting is 1. Idle/off is INPUT in either case. `test-ats`
+shares polarity and uses INPUT at startup and on `off`. Hi-Z does not prove
+physical relay contact state; behavior depends on the attached interface.

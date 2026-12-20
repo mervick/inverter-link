@@ -50,8 +50,8 @@ npm run run:test-ats
 ```
 
 Manual commands (115200 baud): `on`, `off`, `status`, `mac`, `help`.
-GPIO4 starts as OUTPUT at the configured OFF level. `on` and `off` use
-the polarity from `ATS_RELAY_ACTIVE_HIGH` in `include/ats_config.local.h`. The `on` command remains active until `off` or reset;
+GPIO4 starts as INPUT with no pulls. `on` drives the level selected by
+`ATS_RELAY_ACTIVE_HIGH` in `include/ats_config.local.h`; `off` returns to INPUT. The `on` command remains active until `off` or reset;
 closing the monitor does not turn it off. For an active-HIGH bench module,
 change `ATS_RELAY_ACTIVE_HIGH` in `test-ats`. There is no physical contact
 feedback. Disconnect relay contacts from the ATS and all high-voltage
@@ -241,21 +241,15 @@ they execute the station ON sequence and receiver event window/deep sleep.
 The current private relay setting is preserved; `ATS_RELAY_ENABLED 0` means
 communication-only dry run, not actual relay actuation.
 
-### Relay polarity and startup OFF
+### Relay activation and idle input
 
-Set `ATS_RELAY_ACTIVE_HIGH` in `include/ats_config.local.h` to match the
-entire relay interface, including any inverting transistor:
+The receiver starts with GPIO4 as INPUT, with no internal pulls or driven
+level, and releases any old pad/deep-sleep output hold. Only an accepted
+ACTIVATE can enable OUTPUT. `ATS_RELAY_ACTIVE_HIGH 1` selects HIGH for the
+10-second pulse; 0 selects LOW. The current local setting is 1.
 
-| Setting | ON | OFF at startup, timeout and sleep |
-| --- | --- | --- |
-| `1` | HIGH | LOW |
-| `0` (fallback) | LOW | HIGH |
-
-The current local setup uses `1` because driving HIGH was reported to
-energize the relay; verify this polarity on the actual hardware. Both `ats`
-and `test-ats` share this setting. The receiver preloads OFF before OUTPUT
-as its first setup action, configures OFF before releasing old GPIO hold,
-and retains OFF during deep sleep. If hold setup fails it stays awake with
-OFF driven. The pulse remains 10 seconds. Cold-power/reset before setup
-and physical relay behavior still require hardware verification; GPIO is
-3.3 V logic and not 5 V tolerant. Reflash only the ATS receiver after changes.
+After the configured pulse, GPIO4 returns to INPUT and the receiver sleeps;
+no output level is held. Dry-run, duplicate and startup-error paths leave
+GPIO4 as INPUT. `test-ats` uses the same polarity, starts in INPUT and
+returns to INPUT on `off`. Hi-Z describes the GPIO, not physical relay
+contact state; idle behavior depends on the connected interface.

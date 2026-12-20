@@ -54,10 +54,7 @@ void scanWifi() {
 #endif
 
 void releaseRelay() {
-  // Preload the configured OFF level before enabling the output driver.
-  digitalWrite(ats_config::relayPin, ats_config::relayOffLevel);
-  pinMode(ats_config::relayPin, OUTPUT);
-  digitalWrite(ats_config::relayPin, ats_config::relayOffLevel);
+  pinMode(ats_config::relayPin, INPUT); // Hi-Z, no internal pull or driven level
   relayActive = false;
 }
 void activateRelay() {
@@ -70,11 +67,6 @@ void sleepNow() {
   releaseRelay();
   ats::end(); // ESP-NOW and Wi-Fi off; Bluetooth was never started
   prefs.end();
-  if (gpio_hold_en(static_cast<gpio_num_t>(ats_config::relayPin)) != ESP_OK) {
-    ATS_LOG("error: relay OFF hold failed; staying awake with OFF level=%u", ats_config::relayOffLevel);
-    return;
-  }
-  gpio_deep_sleep_hold_en();
   esp_sleep_disable_wakeup_source(ESP_SLEEP_WAKEUP_ALL);
   ATS_LOG("entering deep sleep; reset/power cycle required to listen again");
 #ifdef ATS_DEBUG
@@ -120,16 +112,17 @@ void handleRequest(const ats::Packet &p) {
 }
 
 void setup() {
-  releaseRelay();
-  // Configure OFF before releasing a hold retained from the previous sleep.
+  // No driven level or internal pull until an ACTIVATE request is accepted.
+  pinMode(ats_config::relayPin, INPUT);
   gpio_hold_dis(static_cast<gpio_num_t>(ats_config::relayPin));
+  gpio_deep_sleep_hold_dis();
 #ifdef ATS_DEBUG
   Serial.begin(115200);
   const uint32_t started = millis();
   while (!Serial && static_cast<uint32_t>(millis() - started) < 3000) delay(10);
 #endif
-  ATS_LOG("ATS receiver boot configured=%u relay_enabled=%u active_high=%u OFF=%u",
-      ats_config::configured, ats_config::relayEnabled, ats_config::relayActiveHigh, ats_config::relayOffLevel);
+  ATS_LOG("ATS receiver boot configured=%u relay_enabled=%u GPIO4=INPUT (Hi-Z, no pulls)",
+      ats_config::configured, ats_config::relayEnabled);
 #ifdef ATS_DEBUG
   scanWifi();
 #endif
@@ -142,7 +135,7 @@ void setup() {
 void loop() {
   if (currentEvent && static_cast<uint32_t>(millis() - acceptedAt) >= ats_config::pulseMs) {
     releaseRelay(); // Switch OFF before potentially slow USB diagnostics.
-    ATS_LOG("event window ended; relay OFF level=%u", ats_config::relayOffLevel);
+    ATS_LOG("event window ended; GPIO4 released to INPUT (Hi-Z)");
     sleepNow();
     return;
   }
@@ -150,8 +143,9 @@ void loop() {
   static uint32_t lastStatus = 0;
   if (static_cast<uint32_t>(millis() - lastStatus) >= 5000) {
     lastStatus = millis();
-    ATS_LOG("alive state=%s relay=%s GPIO4=%u", currentEvent ? "event active" : "waiting for ACTIVATE",
-        relayActive ? "ON" : "OFF", relayActive ? ats_config::relayOnLevel : ats_config::relayOffLevel);
+    ATS_LOG("alive state=%s relay=%s GPIO4=%s", currentEvent ? "event active" : "waiting for ACTIVATE",
+        relayActive ? "ON" : "OFF", !relayActive ? "Hi-Z" :
+        (ats_config::relayOnLevel ? "HIGH" : "LOW"));
   }
 #endif
   ats::Packet p;

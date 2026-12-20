@@ -8,7 +8,6 @@
 // Bench-only firmware: never connect the relay contacts to live ATS wiring.
 static constexpr uint8_t RELAY_PIN = ats_config::relayPin;
 static constexpr uint8_t RELAY_ON = ats_config::relayOnLevel;
-static constexpr uint8_t RELAY_OFF = ats_config::relayOffLevel;
 static bool relayOn = false;
 static char line[32];
 static size_t length = 0;
@@ -18,15 +17,18 @@ static void printStatus() {
     Serial.printf("relay=%s gpio=%u mode=%s level=%s\n",
                   relayOn ? "ON" : "OFF",
                   static_cast<unsigned>(RELAY_PIN),
-                  "OUTPUT",
-                  (relayOn ? RELAY_ON : RELAY_OFF) == HIGH ? "HIGH" : "LOW");
+                  relayOn ? "OUTPUT" : "INPUT",
+                  !relayOn ? "HI-Z" : (RELAY_ON == HIGH ? "HIGH" : "LOW"));
 }
 
 static void setRelay(bool on) {
-    const uint8_t level = on ? RELAY_ON : RELAY_OFF;
-    digitalWrite(RELAY_PIN, level); // preload before enabling the output
-    pinMode(RELAY_PIN, OUTPUT);
-    digitalWrite(RELAY_PIN, level);
+    if (on) {
+        digitalWrite(RELAY_PIN, RELAY_ON);
+        pinMode(RELAY_PIN, OUTPUT);
+        digitalWrite(RELAY_PIN, RELAY_ON);
+    } else {
+        pinMode(RELAY_PIN, INPUT);
+    }
     relayOn = on;
     printStatus();
 }
@@ -65,10 +67,9 @@ static void handleCommand(char *command) {
 }
 
 void setup() {
-    digitalWrite(RELAY_PIN, RELAY_OFF);
-    pinMode(RELAY_PIN, OUTPUT);
-    digitalWrite(RELAY_PIN, RELAY_OFF);
+    pinMode(RELAY_PIN, INPUT);
     gpio_hold_dis(static_cast<gpio_num_t>(RELAY_PIN));
+    gpio_deep_sleep_hold_dis();
     Serial.begin(115200);
     Serial.println("ATS relay bench test (no autonomous switching)");
     printStatus();
