@@ -5,7 +5,7 @@
 
 // Bench-only firmware: never connect the relay contacts to live ATS wiring.
 #ifndef ATS_RELAY_ACTIVE_HIGH
-#define ATS_RELAY_ACTIVE_HIGH 1
+#define ATS_RELAY_ACTIVE_HIGH 0
 #endif
 
 static constexpr uint8_t RELAY_PIN = 4;
