@@ -27,6 +27,11 @@
     "build:s3:autostart": ".venv/bin/pio run -e s3-autostart",
     "flash:s3:autostart": ".venv/bin/pio run -e s3-autostart -t upload --upload-port /dev/ttyACM0",
     "build:c3:autostart": ".venv/bin/pio run -e c3-autostart",
-    "flash:c3:autostart": ".venv/bin/pio run -e c3-autostart -t upload --upload-port /dev/ttyACM0"
+    "flash:c3:autostart": ".venv/bin/pio run -e c3-autostart -t upload --upload-port /dev/ttyACM0",
+    "build:ats": ".venv/bin/pio run -e c3-ats-test",
+    "flash:ats": ".venv/bin/pio run -e c3-ats-test -t upload --upload-port /dev/ttyACM0",
+    "monitor:ats": ".venv/bin/pio device monitor -e c3-ats-test --port /dev/ttyACM0 --baud 115200",
+    "run:ats": "npm run flash:ats && npm run monitor:ats",
+    "mac": ".venv/bin/python \"${PLATFORMIO_CORE_DIR:-$HOME/.platformio}/packages/tool-esptoolpy/esptool.py\" --chip esp32c3 --port /dev/ttyACM0 --after no_reset read_mac"
   }
 }
