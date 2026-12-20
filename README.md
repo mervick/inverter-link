@@ -159,3 +159,12 @@ Connect the ATS receiver by USB and run `npm run run:ats-debug` to flash the
 diagnostic firmware and open live logs. Use `npm run monitor:ats` to reopen
 the monitor without flashing. Press RESET with the monitor open, then restart
 the station. See [diagnostic steps and log meanings](docs/ats.md#live-ats-diagnostics).
+
+The debug receiver also performs one Wi-Fi scan at boot, listing detected
+2.4 GHz access points with SSID, BSSID, channel and RSSI (hidden names are
+shown as `<hidden>`). This does not list all Wi-Fi devices: an ESP-NOW station
+without an access point will not appear. Router BSSIDs are not station MACs.
+Wait for `ESP-NOW ready` after the scan before restarting the station using
+its normal power/reset controls; no station USB connection is needed.
+There are no scans during reception or the relay window. The normal `ats`
+build does not scan. See [scan details](docs/ats.md#receiver-wi-fi-scan).

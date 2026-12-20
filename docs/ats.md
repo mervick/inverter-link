@@ -118,3 +118,21 @@ The debug build preserves the local relay setting and duplicate protection;
 flashing it does not disable relay output if already enabled. Test with relay
 contacts disconnected from ATS/mains. USB logging adds timing overhead.
 Return to the normal firmware with `npm run flash:ats` after diagnosis.
+
+### Receiver Wi-Fi scan
+
+Only `ats-debug` performs a single synchronous scan at boot, before starting
+ESP-NOW. It prints detected 2.4 GHz AP names (SSID), BSSID/MAC addresses,
+channels and RSSI in dBm. Hidden names are shown as `<hidden>`; a failed
+scan is logged and ESP-NOW setup still proceeds. Scan results are freed.
+This is an AP inventory, not a list of every nearby device. The station uses
+Wi-Fi STA/ESP-NOW without advertising an AP, so its absence is expected;
+do not put a router's BSSID into the pairing configuration. ESP32-C3 does
+not scan 5 GHz networks. The Arduino scan accessors have 8-bit indexes, so
+output is limited to the first 256 results if the driver reports more.
+
+With the receiver monitor open, press receiver RESET, wait for the scan to
+finish and `ESP-NOW ready`, then start/reset the station using its normal
+controls without connecting station USB. Requests sent during scanning can
+be missed. Scanning never repeats during reception or an active relay
+window, and the configured ESP-NOW channel is set after scanning.
