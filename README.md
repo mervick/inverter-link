@@ -216,7 +216,27 @@ not a measurement of radiated power or board supply quality.
 
 On the tested pair, station power caps of 18–20 dBm reproduced one-way
 loss; 14 dBm restored encrypted round trips in both directions. A repeated
-20 → 14 → 20 → 14 dBm test reproduced failure/recovery. `station-debug`
-now applies 14 dBm at startup; production `autostart-ats` is unchanged.
+20 → 14 → 20 → 14 dBm test reproduced failure/recovery. All station ESP-NOW modes, including production `autostart-ats`,
+now apply and verify a 14 dBm limit before ESP-NOW starts.
 The underlying electrical/RF cause was not measured. See the
 [live bench findings](docs/ats.md#live-bench-finding-station-transmit-power-limit-2026-12-20).
+
+### Working firmware after ESP-NOW diagnosis
+
+The fix is built into firmware; keep the existing local MACs, keys and
+channel. Station role applies and reads back a 14 dBm Wi-Fi power cap before
+starting ESP-NOW; failure aborts link setup. Receiver power is unchanged.
+Flash `autostart-ats` on the station and `ats` on the receiver. With the
+current two-board USB mapping:
+
+```sh
+.venv/bin/pio run -e ats -t upload --upload-port /dev/ttyACM0
+.venv/bin/pio run -e autostart-ats -t upload --upload-port /dev/ttyACM1
+```
+
+Verify MAC/port identities first. The default `npm run flash` still installs
+legacy `autostart` without ESP-NOW. `autostart-ats-debug`/`ats-debug` run the
+same autonomous workflow with USB diagnostics; unlike peer debug builds,
+they execute the station ON sequence and receiver event window/deep sleep.
+The current private relay setting is preserved; `ATS_RELAY_ENABLED 0` means
+communication-only dry run, not actual relay actuation.

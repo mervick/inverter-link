@@ -208,8 +208,22 @@ round trips, both 14 dBm steps passed all ten per direction. Lower caps
 11, 8, 5 and 2 dBm also passed the shorter two-request-per-direction check.
 Receiver power remained at 20 dBm and MACs/keys were unchanged.
 
-`station-debug` therefore applies a 14 dBm limit on startup. This workaround
-is scoped to the temporary station bench firmware; production `autostart-ats`
-and the receiver's startup power are unchanged. The observed dependency does
+The station role now applies and reads back a 14 dBm limit before ESP-NOW
+initialization in both production and debug firmware. Failure to apply or
+verify the exact limit aborts link setup. Receiver startup power is unchanged. The observed dependency does
 not identify an electrical cause: supply transients, RF hardware and PHY
 calibration were not measured. CC1101 was not initialized by the bench build.
+
+### Production rollout of the power fix
+
+Use `autostart-ats` on the station, `ats` on the receiver, with existing local
+pairing configuration. No key regeneration, channel sweep, MAC changes or
+relay-setting changes are needed. Power is set through the driver after
+Wi-Fi startup and before ESP-NOW init, so each reset reapplies the fix.
+Plain `autostart` remains unchanged and does not use ESP-NOW.
+`autostart-ats-debug` and `ats-debug` provide autonomous operation with logs
+and sleep for end-to-end validation; they do not accept bench-only probes.
+For the verified dual-board mapping, receiver is `/dev/ttyACM0`, station
+`/dev/ttyACM1`; re-enumerate by MAC before writing firmware. Current local
+relay output remains disabled (`ATS_RELAY_ENABLED 0`), so ACK DryRun verifies
+communication only, not contacts or ATS transfer.

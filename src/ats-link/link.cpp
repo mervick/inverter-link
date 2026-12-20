@@ -124,6 +124,15 @@ bool begin(Role role) {
   if (esp_wifi_set_ps(WIFI_PS_NONE) != ESP_OK) {
     ATS_LOG("error: Wi-Fi power-save setup failed"); end(); return false;
   }
+  if (role == Role::Station) {
+    constexpr int8_t requestedPower = ats_config::stationTxPowerDbm * 4;
+    int8_t actualPower = 0;
+    if (esp_wifi_set_max_tx_power(requestedPower) != ESP_OK ||
+        esp_wifi_get_max_tx_power(&actualPower) != ESP_OK || actualPower != requestedPower) {
+      ATS_LOG("error: station TX power limit setup/readback failed"); end(); return false;
+    }
+    ATS_LOG("station TX power verified=%d dBm", ats_config::stationTxPowerDbm);
+  }
   if (esp_now_init() != ESP_OK) {
     ATS_LOG("error: ESP-NOW init failed"); end(); return false;
   }

@@ -79,11 +79,6 @@ void setup() {
   while (!Serial && static_cast<uint32_t>(millis() - started) < 3000) delay(10);
   ATS_LOG("peer-debug role=%s: encrypted ESP-NOW only; stays awake; no inverter/relay control", roleName);
   ready = ats::begin(role);
-  // This station reproduced one-way loss at 18-20 dBm; 14 dBm passed
-  // repeated encrypted round trips. Keep the bench workaround scoped here.
-  if (ready && role == ats::Role::Station && !ats::debugSetPower(14)) {
-    ATS_LOG("warning: could not apply station bench power limit");
-  }
   printStatus();
   ATS_LOG("commands: send, channel 1..13, power 2..20, status, help; send transmits PROBE only");
 }
