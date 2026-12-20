@@ -15,7 +15,7 @@ The configuration tool refuses to overwrite existing keys. Edit
 preserving the keys; reflash both devices after changing addresses, keys or
 channel. A MAC mismatch disables the link. Without configuration,
 `autostart-ats` still performs its two legacy ON bursts and sleeps;
-`ats` releases the relay GPIO and sleeps.
+`ats` drives the relay GPIO HIGH (OFF) and sleeps with that level held.
 
 ## Station (`autostart-ats`)
 
@@ -43,31 +43,32 @@ wake sources. Bluetooth is never started.
 
 ## Receiver (`ats`)
 
-The receiver powers on with the inverter, releases GPIO4 (Hi-Z / INPUT,
-no pulls), starts ESP-NOW and waits for an encrypted request from the configured
+The receiver powers on with the inverter, drives GPIO4 OUTPUT HIGH (OFF)
+before starting ESP-NOW and waits for an encrypted request from the configured
 station. Default configuration acknowledges commands in dry-run mode and
-does not drive the relay. To exercise relay output, disconnect all relay
+keeps the relay output HIGH (OFF). To exercise relay output, disconnect all relay
 contacts from the ATS/mains and set `ATS_RELAY_ENABLED 1` in the private
 header (or pass `--enable-relay` when generating the first configuration).
 Check the relay's 3.3 V compatibility, active-low polarity, and safe
-disconnected-IN behavior before connecting GPIO4.
+3.3 V HIGH (OFF) behavior before connecting GPIO4.
 
 On the first valid request, when output is enabled, record the event ID in
 NVS before asserting GPIO4 LOW. Issue an application ACK for the same
 event (accepted request, not physical contact feedback). Keep the relay
-active for **30 seconds** from the first accepted request, then release GPIO4
-to Hi-Z, stop ESP-NOW/Wi-Fi and enter deep sleep with no wake sources.
-During the 30-second window, duplicate requests receive the same ACK but
+active for **10 seconds** (`ats_config::pulseMs`) from the first accepted
+request, then drive GPIO4 HIGH, stop ESP-NOW/Wi-Fi and enter deep sleep
+with GPIO4 OUTPUT HIGH held and no wake sources.
+During the configured event window, duplicate requests receive the same ACK but
 never extend or restart the pulse. A different event is ignored until the
 next power cycle. The most recent accepted event is stored so a brownout
-reset does not repeat that same event. In dry-run/duplicate mode no GPIO
-output is driven; the same 30-second ACK window is used.
+reset does not repeat that same event. In dry-run/duplicate mode GPIO4 remains HIGH (OFF); the same configured
+ACK window is used.
 
 No acknowledgement proves actual inverter voltage, relay contact position,
 or safe physical transfer. The ATS must independently enforce source
 qualification and hardware break-before-make interlocking. Do not use
 the ESP-NOW link as a safety interlock, nor connect the prototype to live
-ATS wiring until the hardware is verified separately. A Hi-Z pin is not
+ATS wiring until the hardware is verified separately. GPIO4 is not
 5 V tolerant. Before setup and during reset, GPIO drive is not guaranteed;
 use suitable external input isolation/level interface and fail-safe bias.
 For adequate radio/relay current peaks use a verified isolated 5 V supply
@@ -112,7 +113,7 @@ under heavy traffic diagnostic entries may be dropped.
 - `result=3`: communication works in dry-run mode; relay output is disabled.
 - `result=1`: GPIO4 was driven LOW; this is not physical contact feedback.
 - `entering deep sleep`: the receiver stopped listening. Reset/power-cycle
-  it before another test; even dry-run ends after the 30-second event window.
+  it before another test; even dry-run ends after the configured event window.
 
 The debug build preserves the local relay setting and duplicate protection;
 flashing it does not disable relay output if already enabled. Test with relay
@@ -227,3 +228,15 @@ For the verified dual-board mapping, receiver is `/dev/ttyACM0`, station
 `/dev/ttyACM1`; re-enumerate by MAC before writing firmware. Current local
 relay output remains disabled (`ATS_RELAY_ENABLED 0`), so ACK DryRun verifies
 communication only, not contacts or ATS transfer.
+
+### Explicit relay OFF and sleep retention
+
+The receiver preloads GPIO4 HIGH before switching it to OUTPUT as the first
+setup action, then calls gpio_hold_dis only after configuring the known OFF
+state. Active-low actuation drives LOW. OFF drives HIGH rather than leaving
+IN floating, including timeout, dry run and startup-error paths. Sleep uses
+gpio_hold_en plus gpio_deep_sleep_hold_en to retain OUTPUT HIGH. If the
+per-pin hold fails, the receiver remains awake with OFF driven. The timer is
+currently 10000 ms; duplicate requests do not extend it. This cannot control
+the cold-power/reset interval before firmware starts, and HIGH is only 3.3 V
+logic. The relay input interface must be compatible with that OFF level.

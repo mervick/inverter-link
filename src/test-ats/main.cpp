@@ -1,5 +1,6 @@
 #include <Arduino.h>
 #include <esp_system.h>
+#include <driver/gpio.h>
 #include <ctype.h>
 #include <string.h>
 
@@ -10,6 +11,7 @@
 
 static constexpr uint8_t RELAY_PIN = 4;
 static constexpr uint8_t RELAY_ON = ATS_RELAY_ACTIVE_HIGH ? HIGH : LOW;
+static constexpr uint8_t RELAY_OFF = ATS_RELAY_ACTIVE_HIGH ? LOW : HIGH;
 static bool relayOn = false;
 static char line[32];
 static size_t length = 0;
@@ -19,18 +21,15 @@ static void printStatus() {
     Serial.printf("relay=%s gpio=%u mode=%s level=%s\n",
                   relayOn ? "ON" : "OFF",
                   static_cast<unsigned>(RELAY_PIN),
-                  relayOn ? "OUTPUT" : "INPUT",
-                  relayOn ? (RELAY_ON == HIGH ? "HIGH" : "LOW") : "HI-Z");
+                  "OUTPUT",
+                  (relayOn ? RELAY_ON : RELAY_OFF) == HIGH ? "HIGH" : "LOW");
 }
 
 static void setRelay(bool on) {
-    if (on) {
-        digitalWrite(RELAY_PIN, RELAY_ON); // preload the output latch
-        pinMode(RELAY_PIN, OUTPUT);
-        digitalWrite(RELAY_PIN, RELAY_ON);
-    } else {
-        pinMode(RELAY_PIN, INPUT); // release GPIO without internal pulls
-    }
+    const uint8_t level = on ? RELAY_ON : RELAY_OFF;
+    digitalWrite(RELAY_PIN, level); // preload before enabling the output
+    pinMode(RELAY_PIN, OUTPUT);
+    digitalWrite(RELAY_PIN, level);
     relayOn = on;
     printStatus();
 }
@@ -69,8 +68,10 @@ static void handleCommand(char *command) {
 }
 
 void setup() {
-    // Do not drive the relay input at startup. Hardware boot behavior is not guaranteed.
-    pinMode(RELAY_PIN, INPUT);
+    digitalWrite(RELAY_PIN, RELAY_OFF);
+    pinMode(RELAY_PIN, OUTPUT);
+    digitalWrite(RELAY_PIN, RELAY_OFF);
+    gpio_hold_dis(static_cast<gpio_num_t>(RELAY_PIN));
     Serial.begin(115200);
     Serial.println("ATS relay bench test (no autonomous switching)");
     printStatus();

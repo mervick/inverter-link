@@ -13,7 +13,7 @@ remote control (433.92 MHz OOK) and an optional ESP-NOW ATS request link.
 | `controller` | Send the captured inverter ON/OFF codes via USB serial |
 | `autostart` | Original automatic inverter startup; no Wi-Fi |
 | `autostart-ats` | Original startup plus encrypted ESP-NOW request/ACK and bounded retries |
-| `ats` | ESP-NOW receiver; optional 30-second relay pulse, then deep sleep |
+| `ats` | ESP-NOW receiver; optional 10-second relay pulse, then deep sleep |
 | `test-ats` | Manual USB serial relay test, no wireless or automatic switching |
 
 The normal `npm run build` and `npm run flash` still target the original
@@ -50,8 +50,7 @@ npm run run:test-ats
 ```
 
 Manual commands (115200 baud): `on`, `off`, `status`, `mac`, `help`.
-GPIO4 defaults to Hi-Z (INPUT without pulls), `on` drives LOW, `off`
-releases GPIO4. The `on` command remains active until `off` or reset;
+GPIO4 starts as OUTPUT HIGH (OFF), `on` drives LOW, and `off` drives HIGH. The `on` command remains active until `off` or reset;
 closing the monitor does not turn it off. For an active-HIGH bench module,
 change `ATS_RELAY_ACTIVE_HIGH` in `test-ats`. There is no physical contact
 feedback. Disconnect relay contacts from the ATS and all high-voltage
@@ -240,3 +239,15 @@ same autonomous workflow with USB diagnostics; unlike peer debug builds,
 they execute the station ON sequence and receiver event window/deep sleep.
 The current private relay setting is preserved; `ATS_RELAY_ENABLED 0` means
 communication-only dry run, not actual relay actuation.
+
+### Relay OFF level
+
+The active-low ATS output now drives GPIO4 HIGH as the first setup action,
+before networking. LOW activates the relay; after `pulseMs` (currently
+10 seconds), HIGH switches it off. Before deep sleep, per-pin hold and
+digital deep-sleep hold preserve OUTPUT HIGH; setup configures OFF before
+releasing the previous hold. If hold setup fails, the receiver stays awake
+with the relay OFF. Cold-power/reset behavior before setup still depends on
+the board/interface hardware. HIGH is 3.3 V logic, not 5 V tolerance.
+The `test-ats` bench mode also drives an explicit OFF level (HIGH for the
+default active-low polarity, LOW when ATS_RELAY_ACTIVE_HIGH is enabled).
