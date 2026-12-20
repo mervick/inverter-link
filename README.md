@@ -54,10 +54,13 @@ Send commands terminated by Enter (115200 baud):
 | `mac` | Print the Wi-Fi STA MAC without starting the radio |
 | `help` | List commands |
 
-Default polarity is active HIGH, based on the reported module behavior. The
-relay is commanded OFF in setup; its pin level before setup is not guaranteed.
-If a disconnected bench test confirms active LOW instead, change
-`ATS_RELAY_ACTIVE_HIGH` to 0 in the `c3-ats-test` environment. An `on` command
+Default polarity is active LOW, matching the confirmed relay module. The
+relay is commanded OFF with GPIO4 HIGH in setup; its pin level before setup
+is not guaranteed. A 3.3 V HIGH only switches the relay off if the module
+supports 3.3 V logic. If the relay remains active, disconnect the module and
+use an appropriate signal-level interface rather than exposing the GPIO to 5 V.
+For active-HIGH modules, change `ATS_RELAY_ACTIVE_HIGH` to 1 in the
+`c3-ats-test` environment. An `on` command
 remains active until `off` or reset; closing the monitor does not switch it
 off. No Wi-Fi, ESP-NOW, CC1101, or production transfer logic is enabled.
 
