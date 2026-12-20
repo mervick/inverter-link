@@ -213,3 +213,10 @@ Always-awake peer debug builds also accept `power 2` through `power 20`
 (dBm). Changes are volatile and the driver quantizes requested values.
 `max_tx_power_quarter_dbm` reports the driver setting in quarter-dBm units,
 not a measurement of radiated power or board supply quality.
+
+On the tested pair, station power caps of 18–20 dBm reproduced one-way
+loss; 14 dBm restored encrypted round trips in both directions. A repeated
+20 → 14 → 20 → 14 dBm test reproduced failure/recovery. `station-debug`
+now applies 14 dBm at startup; production `autostart-ats` is unchanged.
+The underlying electrical/RF cause was not measured. See the
+[live bench findings](docs/ats.md#live-bench-finding-station-transmit-power-limit-2026-12-20).

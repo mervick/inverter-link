@@ -192,3 +192,24 @@ This adds debug overhead and is disabled in normal receiver firmware.
 Peer debug `power 2..20` temporarily sets maximum transmit power in dBm.
 Driver quantization is visible via `max_tx_power_quarter_dbm` (divide by 4).
 This is driver configuration readback, not an RF/power-supply measurement.
+
+### Live bench finding: station transmit-power limit (2026-12-20)
+
+With the connected ESP32-C3 pair, both actual MACs matched configuration,
+registered peers had encryption enabled and matching LMKs, and receiver to
+station encrypted PROBE delivery worked. Station to receiver delivery failed
+at configured maximum powers 18 and 20 dBm. Trying channels 1–13 did not
+produce a complete round trip at the original high-power setting.
+
+Changing only the station's transmit-power cap to 14 dBm restored full
+bidirectional encrypted exchange. A controlled 20 → 14 → 20 → 14 dBm test
+used ten requests per direction at each step: both 20 dBm steps had zero
+round trips, both 14 dBm steps passed all ten per direction. Lower caps
+11, 8, 5 and 2 dBm also passed the shorter two-request-per-direction check.
+Receiver power remained at 20 dBm and MACs/keys were unchanged.
+
+`station-debug` therefore applies a 14 dBm limit on startup. This workaround
+is scoped to the temporary station bench firmware; production `autostart-ats`
+and the receiver's startup power are unchanged. The observed dependency does
+not identify an electrical cause: supply transients, RF hardware and PHY
+calibration were not measured. CC1101 was not initialized by the bench build.
