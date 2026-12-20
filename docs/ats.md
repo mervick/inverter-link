@@ -177,3 +177,14 @@ Scripts `build:station-debug`, `flash:station-debug`,
 `monitor:station-debug`, `run:station-debug` target the station on
 `/dev/ttyACM1`; verify USB identity and override ports with PlatformIO when
 needed. After bench diagnosis, restore normal `autostart-ats` on the station.
+
+### Receiver peer radio metadata
+
+Only `ats-debug` enables a management-frame observer filtered in the callback
+to the configured station source MAC. Bounded queues carry public header
+metadata (destination, channel, RSSI, frame-control byte, length) to the main
+loop; encrypted payloads and other devices are not copied or logged. AIR
+entries indicate radio reception even if the ESP-NOW receive callback is
+not invoked. Missing AIR entries are inconclusive: CRC-damaged frames may
+not be delivered by the driver, and diagnostic queues may drop entries.
+This adds debug overhead and is disabled in normal receiver firmware.

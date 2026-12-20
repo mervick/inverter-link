@@ -201,3 +201,9 @@ receiver, wait for `ESP-NOW ready`, then issue `send` without resetting the
 station. This debug mode consumes power continuously. Restore
 `autostart-ats` afterwards using the correct upload port; the normal flash
 script defaults to `/dev/ttyACM0` and normal firmware sends ON at boot.
+
+Receiver `ats-debug` also logs `AIR peer header`: management-frame metadata
+from the configured station MAC only (destination, channel, RSSI). Payloads
+are not logged. AIR without RX means the radio heard a peer frame that did
+not reach the ESP-NOW callback; no AIR is not proof of no transmission,
+since damaged frames and overflowing diagnostic queues may be omitted.

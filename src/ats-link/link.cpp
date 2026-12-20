@@ -15,6 +15,32 @@ const uint8_t *peerMac = nullptr;
 QueueHandle_t rxQueue = nullptr;
 bool wifiStarted = false;
 bool nowStarted = false;
+#ifdef ATS_AIR_DEBUG
+struct AirLog {
+  uint8_t destination[6];
+  int8_t rssi;
+  uint8_t channel;
+  uint8_t frameControl;
+  uint16_t length;
+};
+QueueHandle_t airQueue = nullptr;
+bool airStarted = false;
+void onAirFrame(void *buffer, wifi_promiscuous_pkt_type_t type) {
+  if (type != WIFI_PKT_MGMT || !buffer || !peerMac || !airQueue) return;
+  const auto *frame = static_cast<const wifi_promiscuous_pkt_t *>(buffer);
+  if (frame->rx_ctrl.sig_len < 24) return;
+  // Only inspect the public 802.11 header of frames from our configured peer.
+  // Never copy/decode/log the encrypted payload or other devices' traffic.
+  if (memcmp(frame->payload + 10, peerMac, 6) != 0) return;
+  AirLog entry{};
+  memcpy(entry.destination, frame->payload + 4, 6);
+  entry.rssi = frame->rx_ctrl.rssi;
+  entry.channel = frame->rx_ctrl.channel;
+  entry.frameControl = frame->payload[0];
+  entry.length = frame->rx_ctrl.sig_len;
+  xQueueSend(airQueue, &entry, 0);
+}
+#endif
 #ifdef ATS_DEBUG
 struct RxLog { uint8_t mac[6]; int len; const char *reason; bool transmit; };
 QueueHandle_t logQueue = nullptr;
@@ -118,6 +144,19 @@ bool begin(Role role) {
     ATS_LOG("error: send diagnostic callback setup failed"); end(); return false;
   }
 #endif
+#ifdef ATS_AIR_DEBUG
+  if (!airQueue) airQueue = xQueueCreate(16, sizeof(AirLog));
+  wifi_promiscuous_filter_t filter{};
+  filter.filter_mask = WIFI_PROMIS_FILTER_MASK_MGMT;
+  if (airQueue && esp_wifi_set_promiscuous_filter(&filter) == ESP_OK &&
+      esp_wifi_set_promiscuous_rx_cb(onAirFrame) == ESP_OK &&
+      esp_wifi_set_promiscuous(true) == ESP_OK) {
+    airStarted = true;
+    ATS_LOG("peer radio metadata enabled (header/RSSI only)");
+  } else {
+    ATS_LOG("warning: peer radio metadata unavailable; ESP-NOW continues");
+  }
+#endif
   ATS_LOG("ESP-NOW ready channel=%u peer=%02X:%02X:%02X:%02X:%02X:%02X",
       ats_config::channel, peerMac[0], peerMac[1], peerMac[2], peerMac[3], peerMac[4], peerMac[5]);
   return true;
@@ -133,6 +172,14 @@ bool send(const Packet &packet) {
   return status == ESP_OK;
 }
 bool receive(Packet &packet) {
+#ifdef ATS_AIR_DEBUG
+  AirLog air;
+  for (unsigned i = 0; i < 2 && airQueue && xQueueReceive(airQueue, &air, 0) == pdTRUE; ++i) {
+    ATS_LOG("AIR peer header destination=%02X:%02X:%02X:%02X:%02X:%02X channel=%u RSSI=%d dBm fc=0x%02X bytes=%u",
+        air.destination[0], air.destination[1], air.destination[2], air.destination[3], air.destination[4], air.destination[5],
+        air.channel, air.rssi, air.frameControl, air.length);
+  }
+#endif
 #ifdef ATS_DEBUG
   static uint32_t lastRadioStatus = 0;
   if (static_cast<uint32_t>(millis() - lastRadioStatus) >= 5000) {
@@ -150,6 +197,13 @@ bool receive(Packet &packet) {
   return rxQueue && xQueueReceive(rxQueue, &packet, 0) == pdTRUE;
 }
 void end() {
+#ifdef ATS_AIR_DEBUG
+  if (airStarted) {
+    esp_wifi_set_promiscuous(false);
+    esp_wifi_set_promiscuous_rx_cb(nullptr);
+    airStarted = false;
+  }
+#endif
   if (nowStarted) {
     esp_now_unregister_recv_cb();
 #ifdef ATS_DEBUG
