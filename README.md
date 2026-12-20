@@ -1,5 +1,7 @@
 # Inverter Link
 
+**English** | [Русский](README.ru.md)
+
 ESP32-C3 SuperMini firmware for a custom power station, CC1101 inverter
 remote control (433.92 MHz OOK) and an optional ESP-NOW ATS request link.
 
