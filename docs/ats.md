@@ -151,3 +151,8 @@ application ACK is logged separately with its result (including dry run).
 No keys are printed. Start the station after the receiver is ready. If its
 USB port disappears after sleep, hold BOOT and press RESET or reconnect USB,
 then release BOOT to enter the bootloader before flashing.
+
+Both debug builds queue the ESP-NOW send callback result for main-loop logs:
+`TX ... MAC delivery SUCCESS/FAIL`. This is MAC-layer delivery, not application
+acceptance. `TX API status=0` only means enqueue succeeded. Callbacks never
+print from the Wi-Fi task; bounded diagnostic queues may drop log entries.

@@ -180,3 +180,7 @@ Wait for receiver `ESP-NOW ready` before starting the station. If its USB
 port disappears in sleep, hold BOOT, press RESET (or reconnect USB), then
 release BOOT to enter the bootloader. For another port use explicit
 `--upload-port`/`--port` with PlatformIO. Normal `autostart-ats` remains quiet.
+
+Debug logs include `TX ... MAC delivery SUCCESS/FAIL` from the send callback.
+MAC delivery success does not prove application processing; only a matching
+ACK does. `TX API status=0` means the send API accepted the packet.

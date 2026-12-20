@@ -16,7 +16,7 @@ QueueHandle_t rxQueue = nullptr;
 bool wifiStarted = false;
 bool nowStarted = false;
 #ifdef ATS_DEBUG
-struct RxLog { uint8_t mac[6]; int len; const char *reason; };
+struct RxLog { uint8_t mac[6]; int len; const char *reason; bool transmit; };
 QueueHandle_t logQueue = nullptr;
 void logReceive(const uint8_t *mac, int len, const char *reason) {
   if (!logQueue) return;
@@ -25,6 +25,14 @@ void logReceive(const uint8_t *mac, int len, const char *reason) {
   entry.len = len;
   entry.reason = reason;
   xQueueSend(logQueue, &entry, 0); // Never print/block in the Wi-Fi callback.
+}
+void onSend(const uint8_t *mac, esp_now_send_status_t status) {
+  if (!logQueue) return;
+  RxLog entry{};
+  if (mac) memcpy(entry.mac, mac, 6);
+  entry.transmit = true;
+  entry.reason = status == ESP_NOW_SEND_SUCCESS ? "MAC delivery SUCCESS" : "MAC delivery FAIL";
+  xQueueSend(logQueue, &entry, 0);
 }
 #else
 void logReceive(const uint8_t *, int, const char *) {}
@@ -98,22 +106,29 @@ bool begin(Role role) {
     end();
     return false;
   }
+#ifdef ATS_DEBUG
+  if (esp_now_register_send_cb(onSend) != ESP_OK) {
+    ATS_LOG("error: send diagnostic callback setup failed"); end(); return false;
+  }
+#endif
   ATS_LOG("ESP-NOW ready channel=%u peer=%02X:%02X:%02X:%02X:%02X:%02X",
       ats_config::channel, peerMac[0], peerMac[1], peerMac[2], peerMac[3], peerMac[4], peerMac[5]);
   return true;
 }
 
 bool send(const Packet &packet) {
-  return nowStarted && valid(packet) &&
-      esp_now_send(peerMac, reinterpret_cast<const uint8_t *>(&packet), sizeof(packet)) == ESP_OK;
+  if (!nowStarted || !valid(packet)) return false;
+  const esp_err_t status = esp_now_send(peerMac, reinterpret_cast<const uint8_t *>(&packet), sizeof(packet));
+  ATS_LOG("TX API status=%d kind=%u", static_cast<int>(status), static_cast<unsigned>(packet.kind));
+  return status == ESP_OK;
 }
 bool receive(Packet &packet) {
 #ifdef ATS_DEBUG
   RxLog entry;
   // Bound diagnostics work so traffic cannot delay the relay deadline indefinitely.
   for (unsigned i = 0; i < 4 && logQueue && xQueueReceive(logQueue, &entry, 0) == pdTRUE; ++i) {
-    ATS_LOG("RX from=%02X:%02X:%02X:%02X:%02X:%02X bytes=%d %s",
-        entry.mac[0], entry.mac[1], entry.mac[2], entry.mac[3], entry.mac[4], entry.mac[5],
+    ATS_LOG("%s peer=%02X:%02X:%02X:%02X:%02X:%02X bytes=%d %s",
+        entry.transmit ? "TX" : "RX", entry.mac[0], entry.mac[1], entry.mac[2], entry.mac[3], entry.mac[4], entry.mac[5],
         entry.len, entry.reason);
   }
 #endif
@@ -122,6 +137,9 @@ bool receive(Packet &packet) {
 void end() {
   if (nowStarted) {
     esp_now_unregister_recv_cb();
+#ifdef ATS_DEBUG
+    esp_now_unregister_send_cb();
+#endif
     esp_now_deinit();
     nowStarted = false;
   }
