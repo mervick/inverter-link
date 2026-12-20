@@ -63,11 +63,29 @@ It enters the bootloader and leaves the chip there without changing flash.
 
 Use both MACs to configure an encrypted pairing locally:
 
+Connect each board separately and run `npm run mac` to read its Wi-Fi STA
+MAC. Enter the addresses directly in the command below: replace
+`STATION_MAC` with the station board's MAC (`autostart-ats`, with CC1101),
+and `ATS_MAC` with the ATS receiver board's MAC (`ats`, with the relay).
+The station address comes first, the receiver address second.
+
 ```sh
 npm run configure:ats -- STATION_MAC ATS_MAC
 npm run flash:ats               # receiver, connected by USB
 npm run flash:autostart-ats     # station, connected by USB
 ```
+
+For example (replace these sample addresses with your own):
+
+```sh
+npm run configure:ats -- AA:BB:CC:DD:EE:01 AA:BB:CC:DD:EE:02
+```
+
+The command writes the addresses to `include/ats_config.local.h`:
+`ATS_STATION_MAC` is the station and `ATS_RECEIVER_MAC` is the ATS receiver.
+If this file already exists, edit those fields there, preserving the keys;
+the configuration command will refuse to overwrite it. Reflash both boards
+after changing the addresses.
 
 The generated private header is gitignored; both devices must use the same
 configuration. Default is a communication-only dry run. For disconnected
