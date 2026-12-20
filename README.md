@@ -7,6 +7,7 @@ ESP32-S3 / ESP32-C3 and CC1101 firmware for a custom home power station. Include
 - `s3-analyzer`, `c3-analyzer`: configurable CC1101 raw asynchronous receiver. Measures transitions on GDO0, segments pulse bursts, streams signed microsecond durations as JSON lines.
 - `s3-controller`, `c3-controller`: serial-controlled transmission of captured ON/OFF frames; `toggle` is disabled.
 - `s3-autostart`, `c3-autostart`: send ON automatically at boot, then enter deep sleep.
+- `c3-ats-test`: USB serial bench test of the 5 V relay module on GPIO4, without wireless communication or autonomous transfer.
 - `tools/rf_analyzer.py`: live console output and persistent timestamped JSONL recordings; offline capture comparison.
 
 The captured remote uses **433.92 MHz OOK**; see [docs/protocol.md](docs/protocol.md) for the captured frames. CC1101 is not a wideband spectrum analyzer and this firmware is not a universal decoder.
@@ -26,6 +27,47 @@ or hardware reset. No computer, serial commands, or monitor is needed in use.
 The normal build produces no serial logs. Flashing also triggers this sequence.
 Mains-failure detection requires an external circuit that switches device power.
 See [docs/autostart.md](docs/autostart.md) for setup and hardware details.
+
+## ATS receiver: relay bench test (ESP32-C3)
+
+Test only with an isolated low-voltage supply and the relay's COM/NO/NC
+contacts disconnected from the ATS, mains, and inverter circuits. Verify the
+relay module's 3.3 V input compatibility and polarity independently before
+connecting GPIO4. Do not connect a 5 V-driven signal to an ESP32 GPIO.
+
+Connect the new ESP32-C3 to the computer over USB and run:
+
+```sh
+npm run build:ats    # Compile the relay test
+npm run flash:ats    # Flash to /dev/ttyACM0
+npm run monitor:ats  # Open the serial monitor
+npm run run:ats      # Flash and open the monitor
+```
+
+Send commands terminated by Enter (115200 baud):
+
+| Command | Effect |
+| --- | --- |
+| `on` | Command GPIO4 active |
+| `off` | Command GPIO4 inactive |
+| `status` | Show commanded relay state and pin level (not contact feedback) |
+| `mac` | Print the Wi-Fi STA MAC without starting the radio |
+| `help` | List commands |
+
+Default polarity is active HIGH, based on the reported module behavior. The
+relay is commanded OFF in setup; its pin level before setup is not guaranteed.
+If a disconnected bench test confirms active LOW instead, change
+`ATS_RELAY_ACTIVE_HIGH` to 0 in the `c3-ats-test` environment. An `on` command
+remains active until `off` or reset; closing the monitor does not switch it
+off. No Wi-Fi, ESP-NOW, CC1101, or production transfer logic is enabled.
+
+To read the factory MAC without replacing a firmware, connect the new board
+and use `npm run mac`. This requires the PlatformIO Espressif tool package
+installed by a prior build; it enters the bootloader, reads the MAC, and
+leaves the chip in the bootloader without changing flash.
+
+The existing station autostart builds and `npm run build` / `npm run flash`
+remain unchanged.
 
 ## RF research setup (Ubuntu / VS Code + PlatformIO)
 
