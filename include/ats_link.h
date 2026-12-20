@@ -44,5 +44,6 @@ void end();
 #ifdef ATS_DEBUG_PROBE
 // Debug-only radio channel change; encrypted peer uses the current channel.
 bool debugSetChannel(uint8_t channel);
+bool debugSetPower(uint8_t dbm);
 #endif
 }

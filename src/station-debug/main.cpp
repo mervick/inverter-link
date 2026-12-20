@@ -44,6 +44,14 @@ void handleCommand() {
     const bool queued = ats::send(probe);
     ATS_LOG("manual PROBE event=%016llX enqueue=%s",
         static_cast<unsigned long long>(event), queued ? "OK" : "FAILED");
+  } else if (strncmp(command, "power ", 6) == 0) {
+    unsigned power = 0;
+    char extra;
+    if (sscanf(command, "power %u %c", &power, &extra) != 1 || power < 2 || power > 20) {
+      ATS_LOG("use power 2..20 (dBm; driver may quantize the setting)");
+    } else if (!ats::debugSetPower(static_cast<uint8_t>(power))) {
+      ATS_LOG("power change failed");
+    }
   } else if (strncmp(command, "channel ", 8) == 0) {
     unsigned channel = 0;
     char extra;
@@ -58,9 +66,9 @@ void handleCommand() {
   } else if (strcmp(command, "status") == 0) {
     printStatus();
   } else if (strcmp(command, "help") == 0) {
-    ATS_LOG("commands: send, channel 1..13, status, help; Enter to submit");
+    ATS_LOG("commands: send, channel 1..13, power 2..20, status, help; Enter to submit");
   } else if (length) {
-    ATS_LOG("unknown command; use send, channel 1..13, status, help");
+    ATS_LOG("unknown command; use send, channel 1..13, power 2..20, status, help");
   }
 }
 }
@@ -72,7 +80,7 @@ void setup() {
   ATS_LOG("peer-debug role=%s: encrypted ESP-NOW only; stays awake; no inverter/relay control", roleName);
   ready = ats::begin(role);
   printStatus();
-  ATS_LOG("commands: send, channel 1..13, status, help; send transmits PROBE only");
+  ATS_LOG("commands: send, channel 1..13, power 2..20, status, help; send transmits PROBE only");
 }
 
 void loop() {

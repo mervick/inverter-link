@@ -208,3 +208,8 @@ from the configured station MAC only (destination, channel, RSSI). Payloads
 are not logged. AIR without RX means the radio heard a peer frame that did
 not reach the ESP-NOW callback; no AIR is not proof of no transmission,
 since damaged frames and overflowing diagnostic queues may be omitted.
+
+Always-awake peer debug builds also accept `power 2` through `power 20`
+(dBm). Changes are volatile and the driver quantizes requested values.
+`max_tx_power_quarter_dbm` reports the driver setting in quarter-dBm units,
+not a measurement of radiated power or board supply quality.

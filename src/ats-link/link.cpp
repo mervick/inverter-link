@@ -48,8 +48,10 @@ void logChannel() {
   uint8_t primary = 0;
   wifi_second_chan_t secondary = WIFI_SECOND_CHAN_NONE;
   const esp_err_t status = esp_wifi_get_channel(&primary, &secondary);
-  ATS_LOG("radio actual_channel=%u configured_channel=%u get_channel_status=%d",
-      primary, ats_config::channel, static_cast<int>(status));
+  int8_t power = 0;
+  const esp_err_t powerStatus = esp_wifi_get_max_tx_power(&power);
+  ATS_LOG("radio actual_channel=%u configured_channel=%u get_channel_status=%d max_tx_power_quarter_dbm=%d power_status=%d",
+      primary, ats_config::channel, static_cast<int>(status), static_cast<int>(power), static_cast<int>(powerStatus));
 }
 void logReceive(const uint8_t *mac, int len, const char *reason) {
   if (!logQueue) return;
@@ -174,6 +176,14 @@ bool begin(Role role) {
 }
 
 #ifdef ATS_DEBUG_PROBE
+bool debugSetPower(uint8_t dbm) {
+  if (!nowStarted || dbm < 2 || dbm > 20) return false;
+  const esp_err_t status = esp_wifi_set_max_tx_power(static_cast<int8_t>(dbm * 4));
+  ATS_LOG("debug power requested=%u dBm status=%d", dbm, static_cast<int>(status));
+  logChannel();
+  return status == ESP_OK;
+}
+
 bool debugSetChannel(uint8_t channel) {
   if (!nowStarted || channel < 1 || channel > 13) return false;
   const esp_err_t status = esp_wifi_set_channel(channel, WIFI_SECOND_CHAN_NONE);

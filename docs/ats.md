@@ -188,3 +188,7 @@ entries indicate radio reception even if the ESP-NOW receive callback is
 not invoked. Missing AIR entries are inconclusive: CRC-damaged frames may
 not be delivered by the driver, and diagnostic queues may drop entries.
 This adds debug overhead and is disabled in normal receiver firmware.
+
+Peer debug `power 2..20` temporarily sets maximum transmit power in dBm.
+Driver quantization is visible via `max_tx_power_quarter_dbm` (divide by 4).
+This is driver configuration readback, not an RF/power-supply measurement.
