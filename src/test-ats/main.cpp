@@ -3,15 +3,12 @@
 #include <driver/gpio.h>
 #include <ctype.h>
 #include <string.h>
+#include "ats_config.h"
 
 // Bench-only firmware: never connect the relay contacts to live ATS wiring.
-#ifndef ATS_RELAY_ACTIVE_HIGH
-#define ATS_RELAY_ACTIVE_HIGH 0
-#endif
-
-static constexpr uint8_t RELAY_PIN = 4;
-static constexpr uint8_t RELAY_ON = ATS_RELAY_ACTIVE_HIGH ? HIGH : LOW;
-static constexpr uint8_t RELAY_OFF = ATS_RELAY_ACTIVE_HIGH ? LOW : HIGH;
+static constexpr uint8_t RELAY_PIN = ats_config::relayPin;
+static constexpr uint8_t RELAY_ON = ats_config::relayOnLevel;
+static constexpr uint8_t RELAY_OFF = ats_config::relayOffLevel;
 static bool relayOn = false;
 static char line[32];
 static size_t length = 0;

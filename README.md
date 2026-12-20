@@ -50,7 +50,8 @@ npm run run:test-ats
 ```
 
 Manual commands (115200 baud): `on`, `off`, `status`, `mac`, `help`.
-GPIO4 starts as OUTPUT HIGH (OFF), `on` drives LOW, and `off` drives HIGH. The `on` command remains active until `off` or reset;
+GPIO4 starts as OUTPUT at the configured OFF level. `on` and `off` use
+the polarity from `ATS_RELAY_ACTIVE_HIGH` in `include/ats_config.local.h`. The `on` command remains active until `off` or reset;
 closing the monitor does not turn it off. For an active-HIGH bench module,
 change `ATS_RELAY_ACTIVE_HIGH` in `test-ats`. There is no physical contact
 feedback. Disconnect relay contacts from the ATS and all high-voltage
@@ -240,14 +241,21 @@ they execute the station ON sequence and receiver event window/deep sleep.
 The current private relay setting is preserved; `ATS_RELAY_ENABLED 0` means
 communication-only dry run, not actual relay actuation.
 
-### Relay OFF level
+### Relay polarity and startup OFF
 
-The active-low ATS output now drives GPIO4 HIGH as the first setup action,
-before networking. LOW activates the relay; after `pulseMs` (currently
-10 seconds), HIGH switches it off. Before deep sleep, per-pin hold and
-digital deep-sleep hold preserve OUTPUT HIGH; setup configures OFF before
-releasing the previous hold. If hold setup fails, the receiver stays awake
-with the relay OFF. Cold-power/reset behavior before setup still depends on
-the board/interface hardware. HIGH is 3.3 V logic, not 5 V tolerance.
-The `test-ats` bench mode also drives an explicit OFF level (HIGH for the
-default active-low polarity, LOW when ATS_RELAY_ACTIVE_HIGH is enabled).
+Set `ATS_RELAY_ACTIVE_HIGH` in `include/ats_config.local.h` to match the
+entire relay interface, including any inverting transistor:
+
+| Setting | ON | OFF at startup, timeout and sleep |
+| --- | --- | --- |
+| `1` | HIGH | LOW |
+| `0` (fallback) | LOW | HIGH |
+
+The current local setup uses `1` because driving HIGH was reported to
+energize the relay; verify this polarity on the actual hardware. Both `ats`
+and `test-ats` share this setting. The receiver preloads OFF before OUTPUT
+as its first setup action, configures OFF before releasing old GPIO hold,
+and retains OFF during deep sleep. If hold setup fails it stays awake with
+OFF driven. The pulse remains 10 seconds. Cold-power/reset before setup
+and physical relay behavior still require hardware verification; GPIO is
+3.3 V logic and not 5 V tolerant. Reflash only the ATS receiver after changes.
