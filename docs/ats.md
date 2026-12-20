@@ -136,3 +136,18 @@ finish and `ESP-NOW ready`, then start/reset the station using its normal
 controls without connecting station USB. Requests sent during scanning can
 be missed. Scanning never repeats during reception or an active relay
 window, and the configured ESP-NOW channel is set after scanning.
+
+### Station diagnostics
+
+The optional `autostart-ats-debug` build enables existing autostart RF logs
+and ATS startup/retry/ACK logs without changing pairing keys or the request
+policy. `npm run run:autostart-ats-debug` flashes then monitors the station
+on `/dev/ttyACM1`; `npm run monitor:station` only opens its monitor. Verify
+port identity first; use explicit PlatformIO port arguments if different.
+It still sends ON bursts on boot/reset, may retry ON, and enters deep sleep.
+A CC1101 initialization failure sleeps before ESP-NOW starts; the boot
+`radio_status` exposes this. `enqueue=OK` is not delivery proof. A matching
+application ACK is logged separately with its result (including dry run).
+No keys are printed. Start the station after the receiver is ready. If its
+USB port disappears after sleep, hold BOOT and press RESET or reconnect USB,
+then release BOOT to enter the bootloader before flashing.

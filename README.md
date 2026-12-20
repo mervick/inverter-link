@@ -168,3 +168,15 @@ Wait for `ESP-NOW ready` after the scan before restarting the station using
 its normal power/reset controls; no station USB connection is needed.
 There are no scans during reception or the relay window. The normal `ats`
 build does not scan. See [scan details](docs/ats.md#receiver-wi-fi-scan).
+
+### Station USB diagnostics
+
+For a station on `/dev/ttyACM1`, `npm run run:autostart-ats-debug` flashes
+and monitors the diagnostic station build; `npm run monitor:station` reopens
+logs. This reports CC1101 initialization/bursts, ESP-NOW startup, MAC/channel,
+ACTIVATE attempts and matching ACK results. It still sends inverter ON at
+boot/reset and sleeps afterwards. Keys are unchanged and never logged.
+Wait for receiver `ESP-NOW ready` before starting the station. If its USB
+port disappears in sleep, hold BOOT, press RESET (or reconnect USB), then
+release BOOT to enter the bootloader. For another port use explicit
+`--upload-port`/`--port` with PlatformIO. Normal `autostart-ats` remains quiet.
