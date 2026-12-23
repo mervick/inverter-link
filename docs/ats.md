@@ -14,55 +14,51 @@ The configuration tool refuses to overwrite existing keys. Edit
 `include/ats_config.local.h` to change addresses or enable the relay while
 preserving the keys; reflash both devices after changing addresses, keys or
 channel. A MAC mismatch disables the link. Without configuration,
-`autostart-ats` still performs its two legacy ON bursts and sleeps;
+`autostart-ats` still performs its three ON bursts and sleeps;
 `ats` leaves the relay GPIO as INPUT and sleeps without output hold.
 
 ## Station (`autostart-ats`)
 
-The original `autostart` mode, build and RF/sleep implementation remain
-unchanged. The new build adds one step between the two 20-frame batches
-(with the existing 3-second gap) and the original sleep cleanup.
+The standalone `autostart` mode keeps its original two bursts and 3-second gap.
+The paired `autostart-ats` sequence is:
 
-1. Start the 30-second acknowledgement budget after the second batch.
-2. Initialize Wi-Fi STA and ESP-NOW; wait until 5 seconds after that batch.
-3. Send an encrypted ACTIVATE request; wait up to 3 seconds for its ACK.
-4. If unanswered, send the same request again; wait up to 3 seconds.
-5. If still unanswered, send one extra 20-frame ON burst over CC1101 and
-   allow 5 seconds for inverter/receiver startup.
-6. Try the same ESP-NOW request up to two more times (3 seconds each).
-7. A matching application ACK ends the exchange immediately. Four unanswered
-   attempts or expiration of the overall 30-second budget also end it.
-   The timeout bounds waiting/retries (blocking RF/driver calls finish
-   before cleanup). No endless retries.
+1. Send 20 ON frames, wait 1 second, send 20 ON, wait 1 second, send 20 ON.
+2. Immediately put CC1101 in hardware sleep, shut down SPI and hold CSN HIGH
+   (GPIO4 on the station; external 10 kOhm pull-up to 3.3 V recommended).
+3. Wait 1 second, initialize ESP-NOW and send ACTIVATE every 300 ms.
+4. Stop on a matching application ACK or after 180 seconds from the first
+   request. No additional ON bursts are sent while waiting.
+5. Stop ESP-NOW/Wi-Fi and enter deep sleep without wake sources. Reset or
+   power cycling is required for another station startup. Bluetooth is never started.
 
-All attempts share a random 64-bit event ID. A MAC-layer send result is
-not an application ACK. Stop ESP-NOW and Wi-Fi, then execute the unchanged
-CC1101 hardware sleep, SPI shutdown, CSN HIGH pin hold (GPIO4 on the
-station, with the external 10 kOhm pull-up to 3.3 V), and deep sleep with no
-wake sources. Bluetooth is never started.
+All requests in one exchange carry the same random event ID for matching ACKs.
+A MAC-layer send result is not an application ACK. Setup failure ends the
+exchange and sleeps. Blocking driver calls and debug logging can add timing overhead.
 
 ## Receiver (`ats`)
 
-The receiver powers on with the inverter, sets GPIO4 INPUT without pulls
-before starting ESP-NOW and waits for an encrypted request from the configured
-station. Default configuration acknowledges commands in dry-run mode and
-leaves GPIO4 as INPUT. To exercise relay output, disconnect all relay
-contacts from the ATS/mains and set `ATS_RELAY_ENABLED 1` in the private
-header (or pass `--enable-relay` when generating the first configuration).
-Check 3.3 V input compatibility and the polarity of the entire relay
-interface before connecting GPIO4. Set ATS_RELAY_ACTIVE_HIGH accordingly.
+On power-up and every timer wake, GPIO4 starts as INPUT without pulls.
+After ESP-NOW is ready, listen for 3 seconds. If no ACTIVATE arrives, stop
+ESP-NOW/Wi-Fi and enter deep sleep with a 120-second timer, then repeat.
 
-On the first valid request, when output is enabled, record the event ID in
-NVS before driving the configured ON level. Issue an application ACK for the same
-event (accepted request, not physical contact feedback). Keep the relay
-active for **10 seconds** (`ats_config::pulseMs`) from the first accepted
-request, then return GPIO4 to INPUT, stop ESP-NOW/Wi-Fi and enter deep sleep
-without output hold or wake sources.
-During the configured event window, duplicate requests receive the same ACK but
-never extend or restart the pulse. A different event is ignored until the
-next power cycle. The most recent accepted event is stored so a brownout
-reset does not repeat that same event. In dry-run/duplicate mode GPIO4 remains INPUT; the same configured
-ACK window is used.
+On ACTIVATE, drive the configured relay ON level for **10 seconds** and
+immediately ACK. Keep receiving and ACK **every ACTIVATE** during this window,
+using its event ID; no request extends the pulse. After 10 seconds return GPIO4
+to INPUT, stop ESP-NOW/Wi-Fi and sleep for 120 seconds before listening again.
+No event history is written to flash/NVS or retained in RTC memory. A request
+received after the next wake can trigger another pulse, including the same
+request if the station missed all earlier ACKs. This repeated pulse is allowed.
+
+The local configuration currently enables the relay and selects HIGH
+(`ATS_RELAY_ENABLED 1`, `ATS_RELAY_ACTIVE_HIGH 1`). Newly generated configurations
+still default to dry-run unless explicitly enabled. Dry-run ACKs never drive
+the output, but keep the same 10-second response window and 120-second sleep.
+The 3-second listening window starts only after ESP-NOW initialization.
+Startup errors also sleep for 120 seconds before retrying. Debug builds follow
+the same cycle and do not scan nearby Wi-Fi networks.
+
+The station's 180-second request budget covers the receiver's 120-second sleep;
+activation can still take roughly two minutes if a receive window was just missed.
 
 No acknowledgement proves actual inverter voltage, relay contact position,
 or safe physical transfer. The ATS must independently enforce source
@@ -74,11 +70,6 @@ use suitable external input isolation/level interface and fail-safe bias.
 For adequate radio/relay current peaks use a verified isolated 5 V supply
 with margin (1 A recommended, not the old 300 mA supply unless independently
 validated). Physical power remains connected while the ESP32 sleeps.
-
-The receiver will not wake on new radio commands while in deep sleep.
-It requires a power cycle/reset; if the inverter remains powered across
-mains interruptions, the receiver must be power-cycled to accept a new event.
-If no request arrives after boot, the receiver remains listening.
 
 ## Live ATS diagnostics
 
@@ -111,32 +102,19 @@ under heavy traffic diagnostic entries may be dropped.
 - `unexpected sender`, `wrong length`, `invalid packet`: the callback received
   data, but the application rejected it for the logged reason.
 - `result=3`: communication works in dry-run mode; relay output is disabled.
-- `result=1`: GPIO4 was driven LOW; this is not physical contact feedback.
-- `entering deep sleep`: the receiver stopped listening. Reset/power-cycle
-  it before another test; even dry-run ends after the configured event window.
+- `result=1`: GPIO4 was driven to the configured ON level (currently HIGH); this is not physical contact feedback.
+- `entering deep sleep`: the receiver stopped listening. It wakes automatically
+  after 120 seconds; even dry-run ends after the configured event window.
 
-The debug build preserves the local relay setting and duplicate protection;
+The debug build preserves the local relay setting and fixed pulse duration;
 flashing it does not disable relay output if already enabled. Test with relay
 contacts disconnected from ATS/mains. USB logging adds timing overhead.
 Return to the normal firmware with `npm run flash:ats` after diagnosis.
 
-### Receiver Wi-Fi scan
+### Receiver startup
 
-Only `ats-debug` performs a single synchronous scan at boot, before starting
-ESP-NOW. It prints detected 2.4 GHz AP names (SSID), BSSID/MAC addresses,
-channels and RSSI in dBm. Hidden names are shown as `<hidden>`; a failed
-scan is logged and ESP-NOW setup still proceeds. Scan results are freed.
-This is an AP inventory, not a list of every nearby device. The station uses
-Wi-Fi STA/ESP-NOW without advertising an AP, so its absence is expected;
-do not put a router's BSSID into the pairing configuration. ESP32-C3 does
-not scan 5 GHz networks. The Arduino scan accessors have 8-bit indexes, so
-output is limited to the first 256 results if the driver reports more.
-
-With the receiver monitor open, press receiver RESET, wait for the scan to
-finish and `ESP-NOW ready`, then start/reset the station using its normal
-controls without connecting station USB. Requests sent during scanning can
-be missed. Scanning never repeats during reception or an active relay
-window, and the configured ESP-NOW channel is set after scanning.
+No Wi-Fi AP scan is performed, including in `ats-debug`. Each wake starts
+ESP-NOW directly, followed by the full 3-second receive window.
 
 ### Station diagnostics
 
@@ -145,7 +123,8 @@ and ATS startup/retry/ACK logs without changing pairing keys or the request
 policy. `npm run run:autostart-ats-debug` flashes then monitors the station
 on `/dev/ttyACM1`; `npm run monitor:station` only opens its monitor. Verify
 port identity first; use explicit PlatformIO port arguments if different.
-It still sends ON bursts on boot/reset, may retry ON, and enters deep sleep.
+It sends three ON bursts on boot/reset, sleeps CC1101, then requests every
+300 ms for up to 180 seconds before deep sleep.
 A CC1101 initialization failure sleeps before ESP-NOW starts; the boot
 `radio_status` exposes this. `enqueue=OK` is not delivery proof. A matching
 application ACK is logged separately with its result (including dry run).
@@ -235,7 +214,8 @@ then disables old per-pin and global deep-sleep hold. No driven output is
 selected at startup, including on startup-error sleep paths. A fresh
 accepted ACTIVATE drives the ON level for 10000 ms. Timeout returns to
 INPUT before ESP-NOW/Wi-Fi shutdown and deep sleep; output hold is not used.
-Dry-run and duplicate requests never drive a relay output.
+Dry-run requests never drive a relay output. Repeated requests within the
+active window only receive ACKs; after a timer wake they may trigger a new pulse.
 
 `ATS_RELAY_ACTIVE_HIGH` selects only the active pulse: 1=HIGH, 0=LOW. The
 current private setting is 1. Idle/off is INPUT in either case. `test-ats`

@@ -10,9 +10,15 @@
 #endif
 
 namespace {
-constexpr uint32_t SECOND_BURST_DELAY_MS = 3000;
+#ifdef AUTOSTART_WITH_ATS
+constexpr uint32_t BURST_DELAY_MS = 1000;
+constexpr unsigned BURST_COUNT = 3;
+#else
+constexpr uint32_t BURST_DELAY_MS = 3000;
+constexpr unsigned BURST_COUNT = 2;
+#endif
 
-void enterDeepSleep(bool radioReady) {
+void sleepRadio(bool radioReady) {
   if (radioReady) {
     const int16_t state = radio.sleep();
 #ifdef AUTOSTART_DEBUG
@@ -30,7 +36,9 @@ void enterDeepSleep(bool radioReady) {
   pinMode(PIN_CC1101_CS, OUTPUT);
   gpio_hold_en(static_cast<gpio_num_t>(PIN_CC1101_CS));
   gpio_deep_sleep_hold_en();
+}
 
+void enterDeepSleep() {
 #ifdef AUTOSTART_DEBUG
   Serial.println("{\"type\":\"deep_sleep\"}");
   Serial.flush();
@@ -53,37 +61,32 @@ void setup() {
 #endif
   if (state != RADIOLIB_ERR_NONE) {
     // Do not waste battery continuously retrying an unresponsive radio.
-    enterDeepSleep(false);
+    sleepRadio(false);
+    enterDeepSleep();
     return;
   }
 
+  for (unsigned batch = 1; batch <= BURST_COUNT; ++batch) {
+    if (batch > 1) delay(BURST_DELAY_MS);
 #ifdef AUTOSTART_DEBUG
-  Serial.println("{\"type\":\"transmit_started\",\"batch\":1,\"command\":\"on\",\"repetitions\":20}");
+    Serial.printf("{\"type\":\"transmit_started\",\"batch\":%u,\"command\":\"on\",\"repetitions\":20}\n", batch);
 #endif
-  const int16_t firstState = transmitInverterCommand(InverterCommand::On);
+    const int16_t status = transmitInverterCommand(InverterCommand::On);
 #ifdef AUTOSTART_DEBUG
-  Serial.printf("{\"type\":\"transmit_finished\",\"batch\":1,\"status\":%d}\n", firstState);
+    Serial.printf("{\"type\":\"transmit_finished\",\"batch\":%u,\"status\":%d}\n", batch, status);
 #else
-  (void)firstState;
+    (void)status;
 #endif
+  }
 
-  delay(SECOND_BURST_DELAY_MS);
-
-#ifdef AUTOSTART_DEBUG
-  Serial.println("{\"type\":\"transmit_started\",\"batch\":2,\"command\":\"on\",\"repetitions\":20}");
-#endif
-  const int16_t secondState = transmitInverterCommand(InverterCommand::On);
-#ifdef AUTOSTART_DEBUG
-  Serial.printf("{\"type\":\"transmit_finished\",\"batch\":2,\"status\":%d}\n", secondState);
-#else
-  (void)secondState;
-#endif
+  sleepRadio(true);
 
 #ifdef AUTOSTART_WITH_ATS
+  delay(1000);
   notifyAts();
 #endif
 
-  enterDeepSleep(true);
+  enterDeepSleep();
 }
 
 void loop() {}

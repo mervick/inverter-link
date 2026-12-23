@@ -1,4 +1,4 @@
 #pragma once
 
-// Called after the unchanged two CC1101 ON bursts, before legacy sleep cleanup.
+// Called one second after all three ON bursts and CC1101 sleep cleanup.
 void notifyAts();

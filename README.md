@@ -12,8 +12,8 @@ remote control (433.92 MHz OOK) and an optional ESP-NOW ATS request link.
 | `analyzer` | Capture raw CC1101 RF frames |
 | `controller` | Send the captured inverter ON/OFF codes via USB serial |
 | `autostart` | Original automatic inverter startup; no Wi-Fi |
-| `autostart-ats` | Original startup plus encrypted ESP-NOW request/ACK and bounded retries |
-| `ats` | ESP-NOW receiver; optional 10-second relay pulse, then deep sleep |
+| `autostart-ats` | Three ON bursts, then ESP-NOW every 300 ms for up to 180 seconds |
+| `ats` | 3-second receive window, 10-second relay pulse, 120-second timer sleep |
 | `test-ats` | Manual USB serial relay test, no wireless or automatic switching |
 
 The normal `npm run build` and `npm run flash` still target the original
@@ -42,6 +42,19 @@ The unchanged sequence is 20 ON frames, 3 seconds, 20 ON frames, then
 CC1101 sleep, SPI shutdown, CSN hold HIGH, ESP32 deep sleep without wake
 sources. A reset/flash also triggers ON; see [autostart](docs/autostart.md)
 and [wiring](docs/wiring.md) before connecting any load.
+
+## Paired station and receiver cycle
+
+`autostart-ats`: 20 ON → 1 s → 20 ON → 1 s → 20 ON → CC1101 sleep,
+SPI off and CSN held HIGH → 1 s → ESP-NOW requests every 300 ms until ACK
+or 180 seconds from the first request → Wi-Fi off and deep sleep without a timer.
+
+`ats`: GPIO4 INPUT without pulls → ESP-NOW ready → listen for 3 seconds.
+Without a request, sleep for 120 seconds and repeat. On ACTIVATE, drive the
+configured level (currently HIGH) for 10 seconds and ACK every request during
+the pulse without extending it; release GPIO4 to INPUT and sleep for 120 seconds.
+No request history is saved to flash or RTC; another pulse after waking is allowed.
+Bluetooth is never started. See [ATS details](docs/ats.md).
 
 ## ATS test and ESP-NOW configuration
 
@@ -160,14 +173,9 @@ diagnostic firmware and open live logs. Use `npm run monitor:ats` to reopen
 the monitor without flashing. Press RESET with the monitor open, then restart
 the station. See [diagnostic steps and log meanings](docs/ats.md#live-ats-diagnostics).
 
-The debug receiver also performs one Wi-Fi scan at boot, listing detected
-2.4 GHz access points with SSID, BSSID, channel and RSSI (hidden names are
-shown as `<hidden>`). This does not list all Wi-Fi devices: an ESP-NOW station
-without an access point will not appear. Router BSSIDs are not station MACs.
-Wait for `ESP-NOW ready` after the scan before restarting the station using
-its normal power/reset controls; no station USB connection is needed.
-There are no scans during reception or the relay window. The normal `ats`
-build does not scan. See [scan details](docs/ats.md#receiver-wi-fi-scan).
+Neither receiver build scans nearby Wi-Fi networks. After `ESP-NOW ready`,
+the receiver listens for 3 seconds, then sleeps for 120 seconds if no request
+arrives. An accepted request starts the 10-second relay/ACK window before sleep.
 
 ### Station USB diagnostics
 
@@ -244,12 +252,12 @@ communication-only dry run, not actual relay actuation.
 ### Relay activation and idle input
 
 The receiver starts with GPIO4 as INPUT, with no internal pulls or driven
-level, and releases any old pad/deep-sleep output hold. Only an accepted
+level, and releases any old pad/deep-sleep output hold. Only an
 ACTIVATE can enable OUTPUT. `ATS_RELAY_ACTIVE_HIGH 1` selects HIGH for the
 10-second pulse; 0 selects LOW. The current local setting is 1.
 
 After the configured pulse, GPIO4 returns to INPUT and the receiver sleeps;
-no output level is held. Dry-run, duplicate and startup-error paths leave
+no output level is held. Dry-run and startup-error paths leave
 GPIO4 as INPUT. `test-ats` uses the same polarity, starts in INPUT and
 returns to INPUT on `off`. Hi-Z describes the GPIO, not physical relay
 contact state; idle behavior depends on the connected interface.
