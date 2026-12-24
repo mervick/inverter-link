@@ -16,8 +16,8 @@ remote control (433.92 MHz OOK) and an optional ESP-NOW ATS request link.
 | `ats` | 3-second receive window, 10-second relay pulse, 120-second timer sleep |
 | `test-ats` | Manual USB serial relay test, no wireless or automatic switching |
 
-The normal `npm run build` and `npm run flash` still target the original
-`autostart`. All builds target ESP32-C3; plain `pio run` selects `analyzer`.
+`npm run build` and `npm run flash` default to `autostart`
+for inverter startup without ATS control. All builds target ESP32-C3; plain `pio run` selects `analyzer`.
 
 ## Setup (Ubuntu / VS Code + PlatformIO)
 
