@@ -39,12 +39,12 @@ exchange and sleeps. Blocking driver calls and debug logging can add timing over
 
 On power-up and every timer wake, GPIO4 starts as INPUT without pulls.
 After ESP-NOW is ready, listen for 3 seconds. If no ACTIVATE arrives, stop
-ESP-NOW/Wi-Fi and enter deep sleep with a 120-second timer, then repeat.
+ESP-NOW/Wi-Fi and enter deep sleep with a 30-second timer, then repeat.
 
 On ACTIVATE, drive the configured relay ON level for **10 seconds** and
 immediately ACK. Keep receiving and ACK **every ACTIVATE** during this window,
 using its event ID; no request extends the pulse. After 10 seconds return GPIO4
-to INPUT, stop ESP-NOW/Wi-Fi and sleep for 120 seconds before listening again.
+to INPUT, stop ESP-NOW/Wi-Fi and sleep for 30 seconds before listening again.
 No event history is written to flash/NVS or retained in RTC memory. A request
 received after the next wake can trigger another pulse, including the same
 request if the station missed all earlier ACKs. This repeated pulse is allowed.
@@ -52,13 +52,13 @@ request if the station missed all earlier ACKs. This repeated pulse is allowed.
 The local configuration currently enables the relay and selects HIGH
 (`ATS_RELAY_ENABLED 1`, `ATS_RELAY_ACTIVE_HIGH 1`). Newly generated configurations
 still default to dry-run unless explicitly enabled. Dry-run ACKs never drive
-the output, but keep the same 10-second response window and 120-second sleep.
+the output, but keep the same 10-second response window and 30-second sleep.
 The 3-second listening window starts only after ESP-NOW initialization.
-Startup errors also sleep for 120 seconds before retrying. Debug builds follow
+Startup errors also sleep for 30 seconds before retrying. Debug builds follow
 the same cycle and do not scan nearby Wi-Fi networks.
 
-The station's 180-second request budget covers the receiver's 120-second sleep;
-activation can still take roughly two minutes if a receive window was just missed.
+The station's 180-second request budget covers the receiver's 30-second sleep;
+activation can still take roughly 30 seconds if a receive window was just missed.
 
 No acknowledgement proves actual inverter voltage, relay contact position,
 or safe physical transfer. The ATS must independently enforce source
@@ -104,7 +104,7 @@ under heavy traffic diagnostic entries may be dropped.
 - `result=3`: communication works in dry-run mode; relay output is disabled.
 - `result=1`: GPIO4 was driven to the configured ON level (currently HIGH); this is not physical contact feedback.
 - `entering deep sleep`: the receiver stopped listening. It wakes automatically
-  after 120 seconds; even dry-run ends after the configured event window.
+  after 30 seconds; even dry-run ends after the configured event window.
 
 The debug build preserves the local relay setting and fixed pulse duration;
 flashing it does not disable relay output if already enabled. Test with relay

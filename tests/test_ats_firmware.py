@@ -83,7 +83,7 @@ void end() { linkEnded=true; }
 #include "src/ats/main.cpp"
 void expectSleep() {
   try { loop(); assert(false); } catch (Slept &) {}
-  assert(wakeUs==120000000 && linkEnded && pinModeValue==INPUT);
+  assert(wakeUs==30000000 && linkEnded && pinModeValue==INPUT);
 }
 int main() {
   setup();

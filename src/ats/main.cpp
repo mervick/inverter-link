@@ -7,7 +7,7 @@
 
 namespace {
 constexpr uint32_t LISTEN_MS = 3000;
-constexpr uint64_t SLEEP_US = 120ULL * 1000000;
+constexpr uint64_t SLEEP_US = 30ULL * 1000000;
 uint32_t listeningAt = 0;
 bool eventActive = false;
 ats::Result result = ats::Result::None;
@@ -29,7 +29,7 @@ void sleepNow() {
   ats::end(); // ESP-NOW and Wi-Fi off; Bluetooth was never started
   esp_sleep_disable_wakeup_source(ESP_SLEEP_WAKEUP_ALL);
   ESP_ERROR_CHECK(esp_sleep_enable_timer_wakeup(SLEEP_US));
-  ATS_LOG("entering deep sleep for 120 seconds; timer wake enabled");
+  ATS_LOG("entering deep sleep for 30 seconds; timer wake enabled");
 #ifdef ATS_DEBUG
   Serial.flush();
 #endif
