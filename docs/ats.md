@@ -38,7 +38,7 @@ exchange and sleeps. Blocking driver calls and debug logging can add timing over
 ## Receiver (`ats`)
 
 On power-up and every timer wake, GPIO4 starts as INPUT without pulls.
-After ESP-NOW is ready, listen for 3 seconds. If no ACTIVATE arrives, stop
+After ESP-NOW is ready, listen for 1.5 seconds. If no ACTIVATE arrives, stop
 ESP-NOW/Wi-Fi and enter deep sleep with a 30-second timer, then repeat.
 
 On ACTIVATE, drive the configured relay ON level for **10 seconds** and
@@ -53,7 +53,7 @@ The local configuration currently enables the relay and selects HIGH
 (`ATS_RELAY_ENABLED 1`, `ATS_RELAY_ACTIVE_HIGH 1`). Newly generated configurations
 still default to dry-run unless explicitly enabled. Dry-run ACKs never drive
 the output, but keep the same 10-second response window and 30-second sleep.
-The 3-second listening window starts only after ESP-NOW initialization.
+The 1.5-second listening window starts only after ESP-NOW initialization.
 Startup errors also sleep for 30 seconds before retrying. Debug builds follow
 the same cycle and do not scan nearby Wi-Fi networks.
 
@@ -114,7 +114,7 @@ Return to the normal firmware with `npm run flash:ats` after diagnosis.
 ### Receiver startup
 
 No Wi-Fi AP scan is performed, including in `ats-debug`. Each wake starts
-ESP-NOW directly, followed by the full 3-second receive window.
+ESP-NOW directly, followed by the full 1.5-second receive window.
 
 ### Station diagnostics
 

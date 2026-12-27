@@ -13,7 +13,7 @@ remote control (433.92 MHz OOK) and an optional ESP-NOW ATS request link.
 | `controller` | Send the captured inverter ON/OFF codes via USB serial |
 | `autostart` | Original automatic inverter startup; no Wi-Fi |
 | `autostart-ats` | Three ON bursts, then ESP-NOW every 300 ms for up to 180 seconds |
-| `ats` | 3-second receive window, 10-second relay pulse, 30-second timer sleep |
+| `ats` | 1.5-second receive window, 10-second relay pulse, 30-second timer sleep |
 | `test-ats` | Manual USB serial relay test, no wireless or automatic switching |
 
 `npm run build` and `npm run flash` default to `autostart`
@@ -49,7 +49,7 @@ and [wiring](docs/wiring.md) before connecting any load.
 SPI off and CSN held HIGH → 1 s → ESP-NOW requests every 300 ms until ACK
 or 180 seconds from the first request → Wi-Fi off and deep sleep without a timer.
 
-`ats`: GPIO4 INPUT without pulls → ESP-NOW ready → listen for 3 seconds.
+`ats`: GPIO4 INPUT without pulls → ESP-NOW ready → listen for 1.5 seconds.
 Without a request, sleep for 30 seconds and repeat. On ACTIVATE, drive the
 configured level (currently HIGH) for 10 seconds and ACK every request during
 the pulse without extending it; release GPIO4 to INPUT and sleep for 30 seconds.
@@ -174,7 +174,7 @@ the monitor without flashing. Press RESET with the monitor open, then restart
 the station. See [diagnostic steps and log meanings](docs/ats.md#live-ats-diagnostics).
 
 Neither receiver build scans nearby Wi-Fi networks. After `ESP-NOW ready`,
-the receiver listens for 3 seconds, then sleeps for 30 seconds if no request
+the receiver listens for 1.5 seconds, then sleeps for 30 seconds if no request
 arrives. An accepted request starts the 10-second relay/ACK window before sleep.
 
 ### Station USB diagnostics

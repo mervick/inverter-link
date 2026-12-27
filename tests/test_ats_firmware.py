@@ -88,11 +88,11 @@ void expectSleep() {
 int main() {
   setup();
   assert(pinModeValue==INPUT && activations==0);
-  clockMs=3499; loop(); // Full 3 seconds AFTER the 500 ms radio setup.
+  clockMs=1999; loop(); // Full 1.5 seconds AFTER the 500 ms radio setup.
   expectSleep();
   // Model a fresh boot after timer wake: ordinary globals are reinitialized.
   eventActive=false; linkEnded=false; setup();
-  clockMs=listeningAt+2999;
+  clockMs=listeningAt+1499;
   handleRequest(ats::request(42));
   const auto first=acceptedAt;
   assert(pinModeValue==OUTPUT && pinLevel==HIGH && activations==1);

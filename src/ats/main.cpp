@@ -6,7 +6,7 @@
 #include "ats_debug.h"
 
 namespace {
-constexpr uint32_t LISTEN_MS = 3000;
+constexpr uint32_t LISTEN_MS = 1500;
 constexpr uint64_t SLEEP_US = 30ULL * 1000000;
 uint32_t listeningAt = 0;
 bool eventActive = false;
@@ -81,7 +81,7 @@ void loop() {
     return;
   }
   if (!eventActive && static_cast<uint32_t>(millis() - listeningAt) >= LISTEN_MS) {
-    ATS_LOG("3-second receive window ended without ACTIVATE");
+    ATS_LOG("1.5-second receive window ended without ACTIVATE");
     sleepNow();
     return;
   }
