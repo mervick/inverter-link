@@ -5,6 +5,18 @@
 ESP32-C3 SuperMini firmware for a custom power station, CC1101 inverter
 remote control (433.92 MHz OOK) and an optional ESP-NOW ATS request link.
 
+## Related project and station schematic
+
+[JK BMS Charger Controller](https://github.com/mervick/jkbms_uart_power_station)
+controls charging in the same custom power station. It runs on Arduino Pro Micro,
+reads JK BMS data over UART, disconnects the charger at full charge and enables
+recharge when SOC drops. Inverter Link handles inverter radio control and the
+optional ESP-NOW ATS request link.
+
+See the [power station circuit diagram](https://www.circuit-diagram.org/circuits/85978c4a61154f5b9d4b5069df222145)
+for the overall station circuit and [wiring](docs/wiring.md) for this project's
+ESP32-C3 and CC1101 connections.
+
 ## Firmware modes
 
 | Mode | Function |
